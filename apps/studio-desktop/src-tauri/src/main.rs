@@ -19,6 +19,7 @@ fn main() {
             sidecar::studio_invoke,
             studiofs::studiofs_check,
             native::open_path,
+            native::stage_read_glb,
             native::decode_eff_dds
         ])
         .setup(|app| {

@@ -376,6 +376,29 @@ class JobLifecycleTest(unittest.TestCase):
         pkgs = resp['result']['packages']
         self.assertTrue(any(p['name'] == 'demo-eff-pkg' and p['source'] == 'exports' for p in pkgs), pkgs)
 
+    def test_local_viewer_initialization_and_rescan(self):
+        folder = Path(self.tmp.name) / 'inputs' / 'stage'
+        def scan(key):
+            self.session.send({'jsonrpc': '2.0', 'id': key, 'method': 'viewer.listPackages',
+                               'params': {'localOnly': True}})
+            return self.session.wait_response(key)['result']
+
+        first = scan(10)
+        self.assertTrue(folder.is_dir())
+        self.assertFalse(first['stage']['error'])
+        self.assertEqual(first['stage']['files'], [])
+        self.assertFalse(any('prefab' in p for p in first['packages']))
+        (folder / 'sample.GLB').touch()
+        (folder / '.hidden.glb').touch()
+        (folder / 'notes.txt').touch()
+        package = folder / 'test-package'
+        package.mkdir()
+        (package / 'mod.ini').write_text('[Mod]\nformat=3\nid=test-package\n')
+        again = scan(11)
+        self.assertEqual([f['name'] for f in again['stage']['files']], ['sample.GLB'])
+        self.assertTrue(any(p['name'] == 'test-package' for p in again['packages']))
+        self.assertTrue((folder / 'notes.txt').exists())
+
     def test_viewer_describe_and_save_state(self):
         from studio.server.methods.viewer import describe_package
         pkg_dir = Path(self.tmp.name) / 'outputs' / 'exports' / 'switch-pkg'

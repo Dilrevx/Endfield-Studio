@@ -72,6 +72,23 @@ def describe_package(pkg_dir: Path) -> dict:
         raise invalid_params(str(exc)) from exc
 
 
+def _local_stage_library(data_root: Path) -> dict:
+    """Initialize a user-owned workspace without requiring an installed game."""
+    folder = data_root / 'inputs' / 'stage'
+    info = {'path': str(folder), 'files': [], 'error': ''}
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=folder, prefix='.studio-check-'):
+            pass
+        for entry in sorted(folder.iterdir(), key=lambda f: f.name.casefold()):
+            if (entry.suffix.lower() == '.glb' and not entry.is_symlink()
+                    and entry.is_file() and not entry.name.startswith('.')):
+                info['files'].append({'name': entry.name, 'path': str(entry)})
+    except OSError as exc:
+        info['error'] = str(exc)
+    return info
+
+
 def register(registry: dict) -> None:
     """Register ``viewer.*`` JSON-RPC handlers."""
 
@@ -660,6 +677,11 @@ def register(registry: dict) -> None:
             pass
 
         export_roots: list[Path] = [ctx.data_root / 'outputs' / 'exports']
+        local_only = isinstance(params, dict) and params.get('localOnly') is True
+        if local_only:
+            stage = _local_stage_library(ctx.data_root)
+            if not stage['error']:
+                export_roots.insert(0, Path(stage['path']))
         resource_root = getattr(ctx, 'resource_root', None)
         if resource_root and Path(resource_root) != ctx.data_root:
             export_roots.append(Path(resource_root) / 'outputs' / 'exports')
@@ -830,6 +852,10 @@ def register(registry: dict) -> None:
                     'preview': portrait,
                 }
             )
+
+        if local_only:
+            # Virtual prefabs require a game archive. Do not advertise them as installed.
+            return {'packages': packages, 'stage': stage}
 
         locale_index = 2 if str((params or {}).get('language', '')).startswith('en') else 1
         local_major = set()

@@ -92,7 +92,12 @@ describe('single-file GLB import', () => {
     };
     try {
       const story = await openAsset(file, 'story');
+      director.showSelection();
+      host.frame!(0.1, state, false);
+      expect(director.courier.root.visible).toBe(false);
+      expect(director.clock.playing).toBe(false);
       director.replaceActor(story);
+      expect(director.waiting).toBe(false);
       director.seek(3);
       director.play(false);
       host.frame!(0.1, state, false);

@@ -1,3 +1,4 @@
+import { macDesktop } from '../../native/macos';
 import { type MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -238,7 +239,7 @@ export function ViewerHeaderBar({
             type="button"
             className={`${pillCls} wf-top-action`}
             onClick={onNavigateHome}
-            title={t('nav.home')}
+            title={macDesktop ? t('localViewer.toStage') : t('nav.home')}
           >
             <HomeIcon size={17} />
           </button>

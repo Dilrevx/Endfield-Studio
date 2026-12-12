@@ -26,6 +26,11 @@ import { idleSet, presets, type Mood } from '../../viewer/stage/sequence';
 import type { useViewerPackage } from '../viewer/useViewerPackage';
 import type { useViewerPlayback } from '../viewer/useViewerPlayback';
 import { useAppStore } from '../../stores/appStore';
+import { StageStart } from './StageStart';
+import { macDesktop } from '../../native/macos';
+import { pickFile } from '../../native/pickers';
+import { lastSource, localGlb, rememberSource } from '../../native/localViewer';
+import type { useViewerCatalog } from '../viewer/useViewerCatalog';
 import './stage.css';
 
 type Props = {
@@ -35,6 +40,8 @@ type Props = {
   pkg: ReturnType<typeof useViewerPackage>;
   openPicker: () => void;
   pickerOpen: boolean;
+  catalog: ReturnType<typeof useViewerCatalog>;
+  droppedGlb: { path: string } | null;
 };
 
 function timecode(t: number) {
@@ -59,7 +66,16 @@ function Tool({
   );
 }
 
-export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOpen }: Props) {
+export function StageConsole({
+  host,
+  handle,
+  playback,
+  pkg,
+  openPicker,
+  pickerOpen,
+  catalog,
+  droppedGlb,
+}: Props) {
   const { t, i18n } = useTranslation();
   const tr = (key: string) => t('performance.' + key);
   const [, draw] = useReducer((i: number) => i + 1, 0);
@@ -70,6 +86,9 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
   useEffect(() => () => setHidden(false), [setHidden]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [drop, setDrop] = useState<string>();
+  const started = useRef(false);
+  const [initial] = useState(() => (macDesktop ? lastSource() : null));
   const upload = useRef<HTMLInputElement>(null);
   const kind = useRef<AssetKind | 'audio'>('actor');
   const request = useRef(0);
@@ -78,6 +97,7 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
 
   useEffect(() => {
     const director = new StageDirector(host, handle, draw);
+    if (macDesktop) director.showSelection();
     setRig(director);
     return () => {
       director.dispose();
@@ -90,10 +110,20 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
     if (pkg.model) {
       ++request.current;
       setBusy(false);
+      started.current = true;
       rig.replaceActor(undefined, true);
-      setError('');
+      setDrop(undefined);
+      const path = pkg.model.sourceFile || pkg.model.sourceDir || pkg.model.packageDir;
+      setError(
+        macDesktop && path && !rememberSource({ kind: 'package', path })
+          ? t('localViewer.saveError')
+          : '',
+      );
       setPanel(false);
-    } else if (rig.native) rig.replaceActor();
+    } else if (rig.native) {
+      rig.replaceActor();
+      if (macDesktop) rig.showSelection();
+    }
   }, [rig, pkg.model]);
 
   const dailyPackage = rig?.native && rig.clock.mode === 'daily' ? pkg.model : null;
@@ -125,7 +155,7 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
   }, [rig, playback, idle, ready, dailyPackage, handle]);
 
   useEffect(() => {
-    if (!rig || pickerOpen) return;
+    if (!rig || pickerOpen || rig.waiting || drop) return;
     const keys = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.key === 'Escape') {
@@ -159,13 +189,53 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
       window.removeEventListener('keydown', keys);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [rig, pickerOpen, hidden, setHidden]);
+  }, [rig, rig?.waiting, pickerOpen, hidden, setHidden, drop]);
+
+  useEffect(() => {
+    if (!rig || !macDesktop || started.current || !rig.active) return;
+    if (pkg.loading || pkg.model || droppedGlb) {
+      started.current = true;
+      return;
+    }
+    const source = initial;
+    if (source?.kind === 'package' && backend !== 'ready') return;
+    started.current = true;
+    if (!source) return;
+    if (source.kind === 'package') {
+      void pkg.loadPackage({ path: source.path }).then((result) => {
+        if (!result && rig.active && lastSource()?.path === source.path) {
+          rememberSource(null);
+          setError(t('localViewer.failed'));
+        }
+      });
+    } else void read(source.path, source.kind, true);
+  }, [rig, backend, pkg.loading, pkg.model, droppedGlb]);
+
+  useEffect(() => {
+    if (!droppedGlb || !rig || !rig.active) return;
+    setDrop(droppedGlb.path);
+    setPanel(false);
+    setHidden(false);
+    setError('');
+    rig.play(false);
+  }, [droppedGlb, rig, setHidden]);
 
   if (!rig) return null;
   const { clock, actor, cameras } = rig;
   const demo = !rig.native && !actor;
   const day = rig.setting === 'day';
-  const chooseFile = (role: AssetKind | 'audio') => {
+  const chooseFile = async (role: AssetKind | 'audio', path?: string) => {
+    if (macDesktop && role !== 'audio') {
+      started.current = true;
+      try {
+        const selected =
+          path ?? (await pickFile({ title: tr(role), filter: 'GLB (*.glb)|*.glb' })).path;
+        if (selected && rig.active) await read(selected, role);
+      } catch (e) {
+        setError(String(e));
+      }
+      return;
+    }
     const input = upload.current;
     if (!input) return;
     kind.current = role;
@@ -173,11 +243,15 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
     input.value = '';
     input.click();
   };
-  const read = async (file: File, role: AssetKind | 'audio') => {
+  async function read(input: File | string, role: AssetKind | 'audio', restoring = false) {
+    if (!rig || !rig.active) return;
     const id = ++request.current;
     setBusy(true);
     setError('');
+    pkg.setError('');
     try {
+      const file = typeof input === 'string' ? await localGlb(input) : input;
+      if (id !== request.current) return;
       if (role === 'audio') {
         await rig.score.replace(file);
         if (id === request.current) rig.sound(true);
@@ -191,20 +265,33 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
         else {
           pkg.clearPackage();
           rig.replaceActor(asset);
+          if (typeof input === 'string' && !rememberSource({ kind: role, path: input }))
+            setError(t('localViewer.saveError'));
+          setDrop(undefined);
         }
         setPanel(false);
       }
     } catch (err) {
-      if (id === request.current) setError(tr('importError') + ' · ' + String(err).slice(0, 120));
+      if (id === request.current) {
+        if (restoring) rememberSource(null);
+        const message = restoring
+          ? t('localViewer.failed')
+          : rig.waiting || drop
+            ? t('localViewer.glbFailed')
+            : tr('importError');
+        setError(restoring ? message : message + ' · ' + String(err).slice(0, 120));
+      }
     } finally {
       if (id === request.current) setBusy(false);
     }
-  };
-  function resetDemo() {
+  }
+  function resetDemo(select = false) {
     if (!rig) return;
     ++request.current;
     setBusy(false);
     setError('');
+    started.current = true;
+    setDrop(undefined);
     pkg.clearPackage();
     rig.replaceActor();
     rig.setWorld(rig.clock.mode === 'daily' ? 'day' : 'night');
@@ -214,9 +301,40 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
     handle.setDecorVisibility(true, true, true);
     void rig.score.replace();
     rig.chooseMode(rig.clock.mode);
+    if (macDesktop) {
+      rememberSource(null);
+      if (select) {
+        rig.sound(false);
+        rig.showSelection();
+      }
+    }
     setPanel(false);
   }
 
+  const failure =
+    error ||
+    (macDesktop && pkg.error && !pkg.model && !pickerOpen
+      ? t('localViewer.packError') + ' · ' + pkg.error.slice(0, 125)
+      : '');
+  if (rig.waiting || drop)
+    return (
+      <div className="es-stage">
+        <StageStart
+          catalog={catalog}
+          dropped={drop}
+          cancelDrop={() => setDrop(undefined)}
+          busy={busy || pkg.loading}
+          error={failure}
+          open={chooseFile}
+          packages={() => {
+            started.current = true;
+            if (catalog.packages.length) openPicker();
+            else void catalog.pickFolder();
+          }}
+          demo={() => resetDemo()}
+        />
+      </div>
+    );
   const title =
     actor?.name ??
     pkg.model?.charDisplay ??
@@ -291,10 +409,16 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
               </Tool>
             </div>
           </div>
-          {error && (
+          {failure && (
             <div className="es-alert" role="alert">
-              {error}
-              <Tool title={t('common.close')} click={() => setError('')}>
+              {failure}
+              <Tool
+                title={t('common.close')}
+                click={() => {
+                  setError('');
+                  pkg.setError('');
+                }}
+              >
                 <CloseIcon />
               </Tool>
             </div>
@@ -318,7 +442,7 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
                     <PlusIcon />
                     {tr('actor')}
                   </button>
-                  <button onClick={() => chooseFile('set')}>
+                  <button disabled={actor?.kind === 'story'} onClick={() => chooseFile('set')}>
                     <ImageIcon />
                     {tr('set')}
                   </button>
@@ -498,9 +622,9 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
                     </select>
                   </label>
                 )}
-                <button className="es-wide" onClick={resetDemo}>
+                <button className="es-wide" onClick={() => resetDemo(macDesktop)}>
                   <RotateCcwIcon />
-                  {tr('reset')}
+                  {macDesktop ? t('localViewer.again') : tr('reset')}
                 </button>
               </fieldset>
               <small>{tr('keys')}</small>
@@ -513,7 +637,7 @@ export function StageConsole({ host, handle, playback, pkg, openPicker, pickerOp
                   <span />
                   {tr(clock.mode)}　/　{action || tr('static')}
                 </div>
-                <h1>{title}</h1>
+                <h1>{macDesktop && demo ? t('localViewer.demoName') : title}</h1>
               </div>
               <span className="es-hint">{tr(rig.auto ? 'drag' : 'free')}</span>
             </div>

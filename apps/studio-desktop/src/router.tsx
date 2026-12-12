@@ -131,7 +131,7 @@ const queueRoute = createRoute({
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/library',
-  component: () => <LibraryPage ecosystem="eff" />,
+  component: () => macDesktop ? <Navigate to="/viewer" replace /> : <LibraryPage ecosystem="eff" />,
 });
 const stageRoute = createRoute({
   getParentRoute: () => rootRoute,

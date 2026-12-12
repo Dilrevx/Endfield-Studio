@@ -38,6 +38,7 @@ export class StageDirector {
   effects = true;
   mood: Mood = 'auto';
   native = false;
+  waiting = false;
   actor?: StageAsset;
   set?: StageAsset;
   cameraIndex = 0;
@@ -81,6 +82,16 @@ export class StageDirector {
     // StudioCamera handles wheel in capture phase on the canvas.
     handle.renderer.domElement.parentElement?.addEventListener('wheel', this.takeOver, true);
     host.frame = (dt, state, authoredCamera) => {
+      if (this.waiting) {
+        host.camera.position.set(0,1.7,5.7);
+        host.controls.target.set(-1.55,1.22,0);
+        host.camera.lookAt(host.controls.target);
+        if (host.camera.fov !== 36) {
+          host.camera.fov = 36;
+          host.camera.updateProjectionMatrix();
+        }
+        return;
+      }
       const c = this.clock;
       if (this.native && state.active) {
         if (!this.wasActive) handle.setTimeScale(c.speed);
@@ -216,7 +227,16 @@ export class StageDirector {
     this.cameraIndex = 0;
     this.follow(false);
   }
+  showSelection() {
+    this.waiting = true;
+    this.clock.playing = false;
+    this.courier.root.visible = false;
+    this.world.update(2, false, false);
+    this.score.stop();
+    this.invalidate();
+  }
   replaceActor(asset?: StageAsset, native = false) {
+    this.waiting = false;
     this.actor?.dispose();
     this.actor = asset;
     this.native = native;

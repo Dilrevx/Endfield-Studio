@@ -135,3 +135,65 @@ pub async fn decode_eff_dds(
     .await
     .map_err(|e| format!("decode task join error: {e}"))?
 }
+
+/// Read a locally selected GLB without copying it into the application database.
+/// Guard both the file type and the binary container before returning any bytes.
+fn read_stage_file(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    if !path.is_absolute()
+        || !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("glb"))
+    {
+        return Err("Expected an absolute .glb path".into());
+    }
+    let meta = path.symlink_metadata().map_err(|e| e.to_string())?;
+    if !meta.is_file() || !(20..=u32::MAX as u64).contains(&meta.len()) {
+        return Err("Invalid GLB file".into());
+    }
+    let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut header = [0u8; 12];
+    file.read_exact(&mut header).map_err(|e| e.to_string())?;
+    if &header[..8] != b"glTF\x02\0\0\0" || header[8..] != (meta.len() as u32).to_le_bytes() {
+        return Err("Invalid GLB 2.0 header".into());
+    }
+    let mut bytes = header.to_vec();
+    file.take(meta.len() - 12)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 != meta.len() {
+        return Err("Incomplete GLB file".into());
+    }
+    Ok(bytes)
+}
+
+#[tauri::command]
+pub async fn stage_read_glb(path: String) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        read_stage_file(std::path::Path::new(&path)).map(tauri::ipc::Response::new)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod stage_tests {
+    use super::*;
+
+    #[test]
+    fn verifies_type_version_and_length_before_loading() {
+        let folder = std::env::temp_dir().join(format!("studio-glb-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("scene.GLB");
+        let data = b"glTF\x02\0\0\0\x14\0\0\0\0\0\0\0JSON";
+        std::fs::write(&path, data).unwrap();
+        assert_eq!(read_stage_file(&path).unwrap(), data);
+        std::fs::write(&path, [data.as_slice(), b"x"].concat()).unwrap();
+        assert!(read_stage_file(&path).is_err());
+        std::fs::write(&path, [0u8; 20]).unwrap();
+        assert!(read_stage_file(&path).is_err());
+        assert!(read_stage_file(std::path::Path::new("relative.glb")).is_err());
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(folder).unwrap();
+    }
+}

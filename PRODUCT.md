@@ -20,7 +20,7 @@ Endfield Studio 是 EFMI/XXMI、EFF 与 BEM 三个生态的统一桌面工作台
 
 ## Operating Context
 
-- macOS 的实验性发布目标为原生舞台预览，复用桌面渲染器和 Python 后端，提供演出、日常和本地 GLB 播放。构建和范围见 [macOS 舞台](docs/macos-stage.md)。
+- macOS 的实验性发布目标为原生舞台预览，复用桌面渲染器和 Python 后端，提供演出、日常和本地 GLB 播放。首次启动准备本地素材目录，按需选择素材，此后恢复上次成功载入的主素材。构建和范围见 [macOS 舞台](docs/macos-stage.md)。
 - 主程序（`apps/studio-desktop`）与自定义安装器（`apps/studio-installer`）均为 Tauri 2 + React 19；后端为冻结的 Python JSON-RPC sidecar 与转换 CLI。
 - 默认用户数据位于 `%APPDATA%/Endfield-Studio/data`，可通过 `%APPDATA%/Endfield-Studio/data-root.json` 重定向至任意自定义目录，程序安装目录始终只放程序文件。
 - 依赖下载可能很大，安装器直接复用 `efmi2eff-cli --deps-action` 的现有探测与安装逻辑。

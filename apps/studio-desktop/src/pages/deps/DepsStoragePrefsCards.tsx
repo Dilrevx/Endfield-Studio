@@ -1,4 +1,5 @@
 /** Wine runtime card (Linux/macOS), disk cache management card, and Studio preferences card. */
+import { macDesktop } from '../../native/macos';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -417,15 +418,15 @@ export function StudioPreferencesCard({
   return (
     <StudioCard padding="14px 16px" style={{ marginTop: 4 }}>
       <Text weight="semibold" size={400} style={{ display: 'block', marginBottom: 6 }}>
-        {t('deps.dataRootSection', '数据目录与下载')}
+        {macDesktop ? t('localViewer.storage') : t('deps.dataRootSection', '数据目录与下载')}
       </Text>
-      <div className={styles.prefRow}>
+      {!macDesktop && <div className={styles.prefRow}>
         <Text size={300}>{t('deps.allowDownload', '缺少工具时自动下载')}</Text>
         <Switch
           checked={settings.allow_download !== false}
           onChange={(_ev, d) => onPatchSetting({ allow_download: d.checked })}
         />
-      </div>
+      </div>}
       <div style={{ height: 1, backgroundColor: 'var(--studio-border)' }} />
       <div style={{ paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

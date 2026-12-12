@@ -1,3 +1,4 @@
+import { macDesktop } from '../../native/macos';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRightIcon, CloseIcon, FolderIcon, SearchIcon } from '../../components/Icons';
@@ -400,7 +401,7 @@ export function PackageSelectorContent({
             ? t('viewer.loadingPkg')
             : packages.length
               ? t('viewer.noMatches')
-              : t('viewer.noPackages')}
+              : macDesktop ? t('localViewer.empty') : t('viewer.noPackages')}
         </p>
         {!loadingPackages && hasActiveFilters && packages.length > 0 ? (
           <button type="button" className="wf-empty-reset" onClick={resetFilters}>

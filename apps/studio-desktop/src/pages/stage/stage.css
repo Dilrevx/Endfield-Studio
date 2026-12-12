@@ -346,3 +346,121 @@
     font-size: 12px;
   }
 }
+
+.es-start {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background:
+    linear-gradient(90deg, #060d20f5 0%, #08172be6 23%, #0d1d30b8 39%, transparent 70%),
+    linear-gradient(0deg, #040c1cee, transparent 23%);
+  display: flex;
+  align-items: center;
+  padding: 40px 7.4% 70px;
+}
+.es-start-main {
+  width: min(440px, 45vw);
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.es-start .es-eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.18em;
+}
+.es-start h1 {
+  font:
+    600 clamp(34px, 3.25vw, 55px) / 1.25 'Songti SC',
+    'Iowan Old Style',
+    serif;
+  letter-spacing: 0.055em;
+  margin: 15px 0;
+}
+.es-start p {
+  font-size: 14px;
+  color: #e4edf8cc;
+  line-height: 1.85;
+  margin: 0 0 21px;
+  max-width: 100%;
+}
+.es-start-source,
+.es-start select {
+  display: flex;
+  justify-content: space-between;
+  color: #fbe8bb;
+  background: #172b42;
+  border: 1px solid #f4e3b734;
+  width: 100%;
+  padding: 6px 14px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  align-items: center;
+  margin: 6px 0 16px;
+}
+.es-start-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.es-start-choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 19px 18px;
+  color: #f8f6ef;
+  background: #233750a8;
+  border: 1px solid #acbed93b;
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+}
+.es-start-choices button:hover {
+  background: #364d6b;
+  border-color: #c4d4ee;
+}
+.es-start-choices button:first-child {
+  background: var(--sun);
+  color: #1b2435;
+}
+.es-start-choices button:first-child:hover {
+  background: #ffe8ad;
+}
+.es-start-choices strong {
+  margin-top: 11px;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+.es-start-choices small {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.es-start-row,
+.es-start-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.es-start-main .es-start-row {
+  margin-top: 14px;
+}
+.es-start-main .es-start-row button {
+  padding: 0 10px;
+}
+.es-start-main .es-start-row button:last-child {
+  color: #d0ddeb;
+}
+.es-start-bottom {
+  position: absolute;
+  left: calc(7.4% - 12px);
+  right: 5%;
+  bottom: 4%;
+  color: #d8e6f6;
+}
+.es-start [role='alert'] {
+  color: #ffd1ba;
+  overflow-wrap: anywhere;
+  background: #391e29cc;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-top: 12px;
+}

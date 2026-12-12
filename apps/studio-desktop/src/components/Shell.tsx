@@ -1,4 +1,5 @@
 /** Application shell: Wallpaper/Scrim layers, optional tri-strip, minimal frameless TitleBar, global drag-drop, routed outlet. */
+import { macDesktop } from '../native/macos';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
@@ -177,7 +178,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [pathname, activeEcosystem, setActiveEcosystem]);
 
   useEffect(() => {
-    if (backendState !== 'ready') {
+    if (macDesktop || backendState !== 'ready') {
       return;
     }
     call('ecosystem.status')
@@ -255,7 +256,7 @@ export function Shell({ children }: { children: ReactNode }) {
             void (async () => {
               const route = pathnameRef.current;
               // The stage owns its viewer drop listener. Never install a preview.
-              if (route === '/stage') return;
+              if (route === '/stage' || macDesktop) return;
               const tr = tRef.current;
               const rawInstallDir = settingsRef.current.install_dir;
               const installDir =

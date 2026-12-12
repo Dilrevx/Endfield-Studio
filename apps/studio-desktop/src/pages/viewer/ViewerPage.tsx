@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { useLanguageToggle } from '../../i18n/useLanguageToggle';
 import { useAppStore } from '../../stores/appStore';
 import { studioDarkTheme, studioLightTheme } from '../../theme';
+import { macDesktop } from '../../native/macos';
 import { StageConsole } from '../stage/StageConsole';
 import { EffScene, type StageHost, type EffSceneHandle, type PerfStats } from '../../viewer/EffScene';
 import type { ViewerTab } from './types';
@@ -157,7 +158,9 @@ export function ViewerPage({ performanceMode = false }: { performanceMode?: bool
     }
   }, [pkg.model]);
 
+  const [droppedGlb, setDroppedGlb] = useState<{path:string} | null>(null);
   const catalog = useViewerCatalog({
+    onDropGlb: performanceMode && macDesktop ? setDroppedGlb : undefined,
     loadPackage: pkg.loadPackage,
     onError: pkg.setError,
     onOpenInitialTab: handleOpenInitialTab,
@@ -379,7 +382,7 @@ export function ViewerPage({ performanceMode = false }: { performanceMode?: bool
           stageHost && sceneHandle.current && (
             <StageConsole host={stageHost} handle={sceneHandle.current}
               playback={playback} pkg={pkg} openPicker={openPicker}
-              pickerOpen={pickerOpen} />
+              catalog={catalog} droppedGlb={droppedGlb} pickerOpen={pickerOpen} />
           )
         ) : <>
         <ViewerHeaderBar
@@ -390,7 +393,14 @@ export function ViewerPage({ performanceMode = false }: { performanceMode?: bool
           studioLight={stage.activeBackdrop.studioLight}
           isEn={isEn}
           onToggleLanguage={() => void toggleLanguage().then(catalog.refreshPackages)}
-          onNavigateHome={() => void navigate({ to: '/' })}
+          onNavigateHome={() => {
+            if (macDesktop && pkg.model) {
+              useAppStore.getState().setViewerTarget({
+                path: pkg.model.sourceFile || pkg.model.sourceDir || pkg.model.packageDir,
+              });
+            }
+            void navigate({ to: macDesktop ? '/stage' : '/' });
+          }}
           onPickFolder={() => void catalog.pickFolder()}
           model={pkg.model}
           pickerOpen={pickerOpen}
@@ -660,7 +670,7 @@ export function ViewerPage({ performanceMode = false }: { performanceMode?: bool
           pickerOpen={pickerOpen}
           onClosePicker={closePicker}
           pillCls={stage.pillCls}
-          error={pkg.error}
+          error={pkg.error || catalog.scanError}
           onPickFolder={() => void catalog.pickFolder()}
           onRefreshPackages={catalog.refreshPackages}
           pickerProps={catalog.pickerProps}

@@ -1,3 +1,4 @@
+import { macDesktop } from '../../native/macos';
 import { Spinner, Text } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
 import { CloseIcon, FolderIcon, RefreshIcon, ViewerIcon } from '../../components/Icons';
@@ -157,7 +158,7 @@ export function ViewerEntryModal({
                   </Text>
                 </div>
                 <Text size={200} className="wf-entry-subtitle">
-                  {t(
+                  {macDesktop ? t('localViewer.pickerHint') : t(
                     'viewer.welcomeHint',
                     '从已安装或已导出的 EFF 模组包中选择，或点击「选择文件夹…」/直接拖入模组文件夹开始预览。',
                   )}

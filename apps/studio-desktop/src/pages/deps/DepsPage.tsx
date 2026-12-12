@@ -5,6 +5,8 @@
  * 3. 存储 (Cache buckets + User Data Root migration + App version & allow_download)
  * 4. 日志 (Full live job & diagnostic log viewer)
  */
+import { macDesktop } from '../../native/macos';
+import { LocalViewerSettings } from './LocalViewerSettings';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearch } from '@tanstack/react-router';
@@ -187,7 +189,7 @@ export function DepsPage() {
         <div className="studio-seg-group">
           {(
             [
-              ['eco', t('settings.tabEco', '生态与依赖')],
+              ['eco', macDesktop ? t('localViewer.title') : t('settings.tabEco', '生态与依赖')],
               ['theme', t('settings.tabAppearance', '外观')],
               ['storage', t('settings.tabStorage', '存储')],
               ['logs', t('settings.tabLogs', '日志')],
@@ -205,7 +207,7 @@ export function DepsPage() {
         </div>
       </div>
 
-      {subTab === 'eco' ? (
+      {subTab === 'eco' && macDesktop ? <LocalViewerSettings /> : subTab === 'eco' ? (
         <div className={styles.stack}>
           <MigrationBanner />
 

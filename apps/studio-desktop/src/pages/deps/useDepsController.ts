@@ -2,6 +2,7 @@
  * State, probing, update checks, installer jobs, cache actions, and setting
  * mutations for the Dependencies & Preferences page.
  */
+import { macDesktop } from '../../native/macos';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -187,6 +188,10 @@ export function useDepsController() {
   }, [selfUpdateJobId]);
 
   useEffect(() => {
+    if (macDesktop) {
+      refreshCache();
+      return;
+    }
     probe();
     if (!updateReport) {
       checkUpdates(false);
@@ -345,6 +350,7 @@ export function useDepsController() {
         language: toBackendLanguage(patch.language),
       }).catch(() => undefined);
     }
+    if (macDesktop) return;
     if ('wine_prefix' in patch || 'wine_binary' in patch) {
       refreshWine();
     }

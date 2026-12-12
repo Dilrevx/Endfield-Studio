@@ -233,7 +233,7 @@ export function TitleBar() {
         </div>
 
         <nav className="studio-nav-capsule" aria-label={t('shell.primaryNav', '主导航')}>
-          {navItems.filter(item => !macDesktop || item.id !== 'queue').map(({ id, to, label, Icon, badge }) => {
+          {navItems.filter(item => !macDesktop || (item.id !== 'queue' && item.id !== 'library')).map(({ id, to, label, Icon, badge }) => {
             const active = activeTab === id;
             return (
               <button
