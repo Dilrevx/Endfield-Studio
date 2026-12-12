@@ -1,4 +1,5 @@
 /** Minimal frameless Windows/Linux title bar: brand, 5-tab capsule, split launch control + loader popover, and window caption controls. */
+import { macDesktop } from '../native/macos';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
@@ -230,7 +231,7 @@ export function TitleBar() {
         </div>
 
         <nav className="studio-nav-capsule" aria-label={t('shell.primaryNav', '主导航')}>
-          {navItems.map(({ id, to, label, Icon, badge }) => {
+          {navItems.filter(item => !macDesktop || item.id !== 'queue').map(({ id, to, label, Icon, badge }) => {
             const active = activeTab === id;
             return (
               <button
@@ -266,74 +267,78 @@ export function TitleBar() {
               if (next) setPopOpen(false);
             }}
           />
-          <div
-            className={
-              effOn ? 'studio-split-launch' : 'studio-split-launch studio-split-launch-muted'
-            }
-          >
-            <button
-              type="button"
-              className="studio-split-launch-main"
-              onClick={() => void launchGame('vanilla')}
-            >
-              <PlayIcon size={12} />
-              <span>{effOn ? t('launch.play', '启动游戏') : t('launch.vanilla', '原版启动')}</span>
-            </button>
-            <span className="studio-split-launch-sep" />
-            <button
-              type="button"
-              className="studio-split-launch-menu"
-              aria-label={t('launch.loadersMenu', '加载器与实验生态')}
-              title={t('launch.loadersMenu', '加载器与实验生态')}
-              onClick={() => {
-                setJobsOpen(false);
-                setPopOpen((v) => !v);
-              }}
-            >
-              {expCount > 0 ? <span style={{ opacity: 0.9 }}>+{expCount}</span> : null}
-              <svg
-                width="11"
-                height="11"
-                viewBox="0 0 12 12"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
+          {!macDesktop && (
+            <>
+              <div
+                className={
+                  effOn ? 'studio-split-launch' : 'studio-split-launch studio-split-launch-muted'
+                }
               >
-                <path d="M3 4.5l3 3 3-3" />
-              </svg>
-            </button>
-          </div>
+                <button
+                  type="button"
+                  className="studio-split-launch-main"
+                  onClick={() => void launchGame('vanilla')}
+                >
+                  <PlayIcon size={12} />
+                  <span>{effOn ? t('launch.play', '启动游戏') : t('launch.vanilla', '原版启动')}</span>
+                </button>
+                <span className="studio-split-launch-sep" />
+                <button
+                  type="button"
+                  className="studio-split-launch-menu"
+                  aria-label={t('launch.loadersMenu', '加载器与实验生态')}
+                  title={t('launch.loadersMenu', '加载器与实验生态')}
+                  onClick={() => {
+                    setJobsOpen(false);
+                    setPopOpen((v) => !v);
+                  }}
+                >
+                  {expCount > 0 ? <span style={{ opacity: 0.9 }}>+{expCount}</span> : null}
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                  >
+                    <path d="M3 4.5l3 3 3-3" />
+                  </svg>
+                </button>
+              </div>
 
-          <span className="studio-win-sep" aria-hidden="true" />
+              <span className="studio-win-sep" aria-hidden="true" />
 
-          <button
-            type="button"
-            className="studio-win-btn"
-            onClick={onMinimize}
-            title={t('shell.minimize', '最小化')}
-            aria-label={t('shell.minimize', '最小化')}
-          >
-            <MinimizeWinIcon size={13} />
-          </button>
-          <button
-            type="button"
-            className="studio-win-btn"
-            onClick={onToggleMaximize}
-            title={maximized ? t('shell.restore', '向下还原') : t('shell.maximize', '最大化')}
-            aria-label={maximized ? t('shell.restore', '向下还原') : t('shell.maximize', '最大化')}
-          >
-            {maximized ? <RestoreWinIcon size={12} /> : <MaximizeWinIcon size={12} />}
-          </button>
-          <button
-            type="button"
-            className="studio-win-btn studio-win-btn-close"
-            onClick={onClose}
-            title={t('common.close', '关闭')}
-            aria-label={t('common.close', '关闭')}
-          >
-            <CloseIcon size={13} />
-          </button>
+              <button
+                type="button"
+                className="studio-win-btn"
+                onClick={onMinimize}
+                title={t('shell.minimize', '最小化')}
+                aria-label={t('shell.minimize', '最小化')}
+              >
+                <MinimizeWinIcon size={13} />
+              </button>
+              <button
+                type="button"
+                className="studio-win-btn"
+                onClick={onToggleMaximize}
+                title={maximized ? t('shell.restore', '向下还原') : t('shell.maximize', '最大化')}
+                aria-label={maximized ? t('shell.restore', '向下还原') : t('shell.maximize', '最大化')}
+              >
+                {maximized ? <RestoreWinIcon size={12} /> : <MaximizeWinIcon size={12} />}
+              </button>
+              <button
+                type="button"
+                className="studio-win-btn studio-win-btn-close"
+                onClick={onClose}
+                title={t('common.close', '关闭')}
+                aria-label={t('common.close', '关闭')}
+              >
+                <CloseIcon size={13} />
+              </button>
+            </>
+          )}
           </div>
         </div>
       </header>

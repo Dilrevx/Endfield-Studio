@@ -51,6 +51,10 @@ def resource_root() -> Path:
     """Return the read-only program resource root for the current layout."""
     if is_frozen():
         exe_dir = Path(sys.executable).resolve().parent
+        if sys.platform == 'darwin' and exe_dir.name == 'MacOS':
+            resources = exe_dir.parent / 'Resources'
+            if (resources / 'config' / 'characters.json').is_file():
+                return resources
         for candidate in (exe_dir, exe_dir / '_internal'):
             if (candidate / 'studio' / 'pipeline' / 'blender' / 'bone_slots.py').is_file():
                 return candidate

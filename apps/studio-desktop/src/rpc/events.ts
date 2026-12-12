@@ -4,6 +4,7 @@
  * since the startup fs.roots notification may fire before the webview
  * attaches its listener.
  */
+import { macDesktop } from '../native/macos';
 import { applyLanguage, toBackendLanguage } from '../i18n';
 import { useAppStore, type FsRoot } from '../stores/appStore';
 import { initDownloadStore } from '../stores/downloadStore';
@@ -197,6 +198,8 @@ export async function bootstrapRpc(): Promise<void> {
         }
       })
       .catch(() => undefined);
+    // The native viewer has no Windows runtime or updater to provision.
+    if (macDesktop) return;
     // Silent startup update check (15-min disk cache; non-blocking)
     void call('app.checkUpdates', { force: false })
       .then((report) => {

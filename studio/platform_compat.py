@@ -659,6 +659,8 @@ def local_app_data_dir() -> Path:
     if NATIVE_WINDOWS:
         return Path.home() / 'AppData' / 'Local'
     raw = (os.environ.get('XDG_DATA_HOME') or '').strip()
+    if IS_MACOS and not raw:
+        return Path.home() / 'Library' / 'Application Support'
     return Path(raw) if raw else (Path.home() / '.local' / 'share')
 
 
@@ -773,6 +775,9 @@ def detect_wine_game_dirs() -> list[tuple[str, Path]]:
             return
         try:
             resolved = Path(value).resolve()
+            # APFS may resolve games and Games to a single installation.
+            if IS_MACOS and any(resolved.samefile(other) for _, other in found):
+                return
         except OSError:
             return
         key = str(resolved)
