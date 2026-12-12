@@ -5,6 +5,7 @@ import { PackageSelectorContent } from './PackagePickerModal';
 import type { PackageModel, ViewerLoadProgress, ViewerPackageItem } from './types';
 
 export interface ViewerEntryModalProps {
+  optional?: boolean;
   dragOver: boolean;
   loading: boolean;
   loadingTargetName: string;
@@ -29,6 +30,7 @@ export interface ViewerEntryModalProps {
 }
 
 export function ViewerEntryModal({
+  optional = false,
   dragOver,
   loading,
   loadingTargetName,
@@ -135,12 +137,12 @@ export function ViewerEntryModal({
         </div>
       ) : null}
 
-      {(!model && !loading) || (model && pickerOpen) ? (
+      {(!model && !loading && !optional) || ((model || optional) && pickerOpen) ? (
         <div
           className="wf-entry-backdrop"
-          style={model ? { pointerEvents: 'auto' } : undefined}
+          style={model || optional ? { pointerEvents: 'auto' } : undefined}
           onClick={(event) => {
-            if (model && event.target === event.currentTarget) {
+            if ((model || optional) && event.target === event.currentTarget) {
               onClosePicker();
             }
           }}
@@ -179,7 +181,7 @@ export function ViewerEntryModal({
                     className={pickerProps.loadingPackages ? 'wf-spin' : undefined}
                   />
                 </button>
-                {model ? (
+                {model || optional ? (
                   <button
                     type="button"
                     className="wf-icon-btn wf-entry-refresh-btn"

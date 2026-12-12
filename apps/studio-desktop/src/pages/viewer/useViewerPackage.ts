@@ -302,18 +302,28 @@ export function useViewerPackage({
     }
   }, []);
 
+  const clearPackage = useCallback(() => {
+    ++packageRequestRef.current;
+    runtimeRef.current = null;
+    ++diskLodSeqRef.current;
+    setDiskLodPending(null);
+    resetPlaybackForNewPackage();
+    setModel(null);
+    setLoading(false);
+    setParts([]);
+    setMorphValues({});
+    setError('');
+    setFirstRenderMs(null);
+  }, [resetPlaybackForNewPackage]);
+
   const loadPackage = useCallback(
     async (
       describeParams: DescribePackageParams,
       texSizeOverride?: number,
       displayLabel?: string,
     ) => {
-      const request = ++packageRequestRef.current;
-      runtimeRef.current = null;
-      ++diskLodSeqRef.current;
-      setDiskLodPending(null);
-      resetPlaybackForNewPackage();
-      setModel(null);
+      clearPackage();
+      const request = packageRequestRef.current;
       const fallbackLabel =
         displayLabel ||
         describeParams.npcAssembly ||
@@ -340,10 +350,6 @@ export function useViewerPackage({
         total: 0,
       });
       setLoading(true);
-      setError('');
-      setParts([]);
-      setMorphValues({});
-      setFirstRenderMs(null);
       onClosePicker();
       const startedAt = performance.now();
 
@@ -620,7 +626,7 @@ export function useViewerPackage({
       loadPresetsForPackage,
       onClosePicker,
       onPackageDirResolved,
-      resetPlaybackForNewPackage,
+      clearPackage,
       sceneHandle,
     ],
   );
@@ -907,6 +913,7 @@ export function useViewerPackage({
     loadElapsedSec,
     firstRenderMs,
     loadPackage,
+    clearPackage,
     loadDiskLod,
     diskLodPending,
     cancelLoading,

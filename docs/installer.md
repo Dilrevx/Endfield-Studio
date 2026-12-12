@@ -2,6 +2,8 @@
 
 `apps/studio-installer` 是基于 Tauri 2 + React 19 的 Windows 独立自定义安装器（无边框 `860 × 600` 固定窗体）。视觉与主题系统与主程序 `apps/studio-desktop` 保持一致，内置完整 Studio 载荷，自主执行载荷校验、事务式安装/覆盖升级、首次运行预配置、按生态依赖探测安装与卸载。
 
+macOS 舞台预览由 `packaging/build_macos.sh` 单独生成原生 `.app` 与 ZIP 包，使用本机临时签名。构建步骤和数据目录见 [macOS 舞台预览](macos-stage.md)。
+
 ## 版本自动同步与窗口能力
 
 - **唯一版本真源**：`studio/version.py` 的 `APP_VERSION`。

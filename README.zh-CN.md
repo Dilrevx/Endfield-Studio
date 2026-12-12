@@ -12,6 +12,8 @@
 
 <img src="docs/screenshots/zh/01-home.png" width="860" alt="Endfield Studio 总览">
 
+Apple Silicon 用户可按 [macOS 舞台预览](docs/macos-stage.md) 构建实验版。内置演出、日常预设和本地 GLB 播放无需安装游戏。
+
 ## 快速开始
 
 1. 前往 **[GitHub Releases](https://github.com/Arborsm/Endfield-Studio/releases/latest)** 下载最新的 Windows **自定义安装器** `Endfield-Studio-Installer-v*-win64.exe`；支持自选程序与用户数据目录、旧版数据无损自动迁移、覆盖升级保留数据、8 套主程序主题实时预览与首次启动预配置，并可在安装向导中按生态预装缺失依赖。也可以继续下载便携版 `.zip`。

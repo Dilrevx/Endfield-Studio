@@ -254,6 +254,8 @@ export function Shell({ children }: { children: ReactNode }) {
             }
             void (async () => {
               const route = pathnameRef.current;
+              // The stage owns its viewer drop listener. Never install a preview.
+              if (route === '/stage') return;
               const tr = tRef.current;
               const rawInstallDir = settingsRef.current.install_dir;
               const installDir =
@@ -485,7 +487,7 @@ export function Shell({ children }: { children: ReactNode }) {
     };
   }, [navigate, setDropProgress, setDropToast, setPendingBemMod, setPendingWorkspaceMod, setViewerTarget]);
 
-  const isViewer = pathname === '/viewer';
+  const isViewer = pathname === '/viewer' || pathname === '/stage';
   const isQueue = pathname === '/queue' || pathname === '/eco/bem/queue';
   const hideChrome = isViewer && viewerFullscreen;
 

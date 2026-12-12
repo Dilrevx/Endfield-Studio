@@ -12,6 +12,8 @@ Desktop mod workbench for *Arknights: Endfield* covering **EFF**, **EFMI (XXMI)*
 
 <img src="docs/screenshots/01-home.png" width="860" alt="Endfield Studio overview">
 
+For the experimental Apple Silicon viewer, see [macOS Stage](docs/macos-stage.md). The built-in scenes and local GLB playback work without a game install.
+
 ## Quick Start
 
 1. Download the latest Windows custom installer `Endfield-Studio-Installer-v*-win64.exe` from **[GitHub Releases](https://github.com/Arborsm/Endfield-Studio/releases/latest)**. It supports custom install & user-data folders, non-destructive legacy data migration, data-preserving transactional upgrades, live theme & startup pre-configuration, and optional per-module dependency setup. The portable `.zip` remains available too.

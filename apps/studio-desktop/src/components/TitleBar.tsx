@@ -29,9 +29,10 @@ import {
 
 const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-type TopTabId = 'library' | 'queue' | 'viewer' | 'gamebanana' | 'settings';
+type TopTabId = 'stage' | 'library' | 'queue' | 'viewer' | 'gamebanana' | 'settings';
 
 function activeTabFromPath(pathname: string): TopTabId {
+  if (pathname === '/stage') return 'stage';
   if (pathname === '/viewer') {
     return 'viewer';
   }
@@ -181,7 +182,7 @@ export function TitleBar() {
 
   const navItems: ReadonlyArray<{
     id: TopTabId;
-    to: '/library' | '/queue' | '/viewer' | '/gamebanana' | '/deps';
+    to: '/stage' | '/library' | '/queue' | '/viewer' | '/gamebanana' | '/deps';
     label: string;
     Icon: typeof LibraryIcon;
     badge?: number;
@@ -194,6 +195,7 @@ export function TitleBar() {
       Icon: QueueIcon,
       badge: runningJobs || undefined,
     },
+    { id: 'stage', to: '/stage', label: t('nav.stage'), Icon: PlayIcon },
     { id: 'viewer', to: '/viewer', label: t('nav.viewer', '3D 预览'), Icon: ViewerIcon },
     {
       id: 'gamebanana',

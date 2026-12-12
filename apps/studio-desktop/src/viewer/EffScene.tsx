@@ -181,6 +181,13 @@ export interface StageOptions {
   backgroundCss?: string;
 }
 
+export interface StageHost {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  frame?: (dt: number, playback: PlaybackState, authoredCamera: boolean) => void;
+}
+
 export interface EffSceneHandle {
   renderer: THREE.WebGLRenderer;
   getVisiblePartNames: () => string[];
@@ -289,12 +296,14 @@ export function EffScene({
   parts,
   materials,
   onReady,
+  onStageReady,
   onStats,
   onPlayback,
   onProgressFrame,
 }: {
   parts: ScenePart[];
   materials: THREE.Material[];
+  onStageReady?: (host: StageHost) => void;
   onReady: (handle: EffSceneHandle) => void;
   onStats?: (stats: PerfStats) => void;
   onPlayback?: (state: PlaybackState) => void;
@@ -379,6 +388,8 @@ export function EffScene({
     controls.target.set(0, 0.9, 0);
     controls.enableDamping = true;
     const studioCam = new StudioCamera(camera, controls, renderer.domElement);
+    const host: StageHost = { scene, camera, controls };
+    onStageReady?.(host);
     let motion: MotionPlayer | null = null;
     let particles: PotentialParticles | null = null;
     const audio = new MotionAudio();
@@ -432,7 +443,7 @@ export function EffScene({
       studioStage?.configure(active, opts.studioLight, opts.showFloorRings);
       floorMesh.visible = opts.showFloorRings && !(active && studioStage);
     };
-    void loadStudioStage().then(loaded => {
+    if (!onStageReady) void loadStudioStage().then(loaded => {
       if (stageDisposed) {
         loaded?.dispose();
         return;
@@ -793,6 +804,7 @@ export function EffScene({
             : undefined;
         studioCam.tick(Math.min(dt / 1000, 0.1), cue, cue === motion?.program.camera ? (motion?.time ?? 0) : (motion?.sourceTime ?? 0));
 
+        host.frame?.(Math.min(dt / 1000, 0.1), playback, studioCam.active !== camera);
         const dpr = st.renderer.getPixelRatio();
         const vw = Math.max(1, (mount.clientWidth || 1) * dpr);
         const vh = Math.max(1, (mount.clientHeight || 1) * dpr);
@@ -1194,6 +1206,10 @@ export function EffScene({
         const st = stateRef.current;
         if (!st) {
           return;
+        }
+        if (onStageReady) {
+          opts = { ...opts, studioBackground: false, showFloorRings: false, showGrid: false,
+            showGroundShadow: false, skeleton: false, orbitCenter: false };
         }
         st.stage = { ...opts };
         syncStudio(opts);
@@ -1942,6 +1958,6 @@ export function EffScene({
 
   return <>
     <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
-    {orbit && parts.length > 0 && <ViewAxes rig={orbit} />}
+    {!onStageReady && orbit && parts.length > 0 && <ViewAxes rig={orbit} />}
   </>;
 }

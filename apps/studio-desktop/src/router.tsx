@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+import { macDesktop } from './native/macos';
+import { Navigate, createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { Spinner } from '@fluentui/react-components';
 import { Shell } from './components/Shell';
 import { HomePage } from './pages/home/HomePage';
@@ -66,7 +67,7 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: () => <LibraryPage ecosystem="eff" />,
+  component: () => macDesktop ? <Navigate to="/stage" replace /> : <LibraryPage ecosystem="eff" />,
 });
 const effOverviewRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -132,6 +133,11 @@ const libraryRoute = createRoute({
   path: '/library',
   component: () => <LibraryPage ecosystem="eff" />,
 });
+const stageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/stage',
+  component: () => <ViewerPage performanceMode />,
+});
 const viewerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/viewer',
@@ -170,6 +176,7 @@ const routeTree = rootRoute.addChildren([
   queueRoute,
   libraryRoute,
   viewerRoute,
+  stageRoute,
   gamebananaRoute,
   gamebananaDetailRoute,
   depsRoute,

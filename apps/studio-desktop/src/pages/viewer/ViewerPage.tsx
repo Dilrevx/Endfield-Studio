@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { useLanguageToggle } from '../../i18n/useLanguageToggle';
 import { useAppStore } from '../../stores/appStore';
 import { studioDarkTheme, studioLightTheme } from '../../theme';
-import { EffScene, type EffSceneHandle, type PerfStats } from '../../viewer/EffScene';
+import { StageConsole } from '../stage/StageConsole';
+import { EffScene, type StageHost, type EffSceneHandle, type PerfStats } from '../../viewer/EffScene';
 import type { ViewerTab } from './types';
 import { useCoverBatch } from './useCoverBatch';
 import { useViewerCapture } from './useViewerCapture';
@@ -23,7 +24,8 @@ import { ViewerEntryModal } from './ViewerEntryModal';
 import { ViewerHeaderBar } from './ViewerHeaderBar';
 import { ViewerPanels } from './ViewerPanels';
 
-export function ViewerPage() {
+export function ViewerPage({ performanceMode = false }: { performanceMode?: boolean }) {
+  const [stageHost, setStageHost] = useState<StageHost | null>(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { isEn, toggleLanguage } = useLanguageToggle();
@@ -353,6 +355,7 @@ export function ViewerPage() {
       }}
     >
       <EffScene
+        onStageReady={performanceMode ? setStageHost : undefined}
         parts={pkg.parts}
         materials={fallbackMaterials}
         onReady={(handle) => {
@@ -372,6 +375,13 @@ export function ViewerPage() {
           background: 'transparent',
         }}
       >
+        {performanceMode ? (
+          stageHost && sceneHandle.current && (
+            <StageConsole host={stageHost} handle={sceneHandle.current}
+              playback={playback} pkg={pkg} openPicker={openPicker}
+              pickerOpen={pickerOpen} />
+          )
+        ) : <>
         <ViewerHeaderBar
           showHud={stage.showHud}
           onToggleHud={() => stage.setShowHud((prev) => !prev)}
@@ -636,7 +646,10 @@ export function ViewerPage() {
           onChangeFov={stage.setFov}
         />
 
+        </>}
+
         <ViewerEntryModal
+          optional={performanceMode}
           dragOver={catalog.dragOver}
           loading={pkg.loading}
           loadingTargetName={pkg.loadingTargetName}
