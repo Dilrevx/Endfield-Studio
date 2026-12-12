@@ -21,6 +21,7 @@ import {
   LibraryIcon,
   MaximizeWinIcon,
   MinimizeWinIcon,
+  FilmIcon,
   PlayIcon,
   QueueIcon,
   RestoreWinIcon,
@@ -32,7 +33,7 @@ const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in 
 type TopTabId = 'stage' | 'library' | 'queue' | 'viewer' | 'gamebanana' | 'settings';
 
 function activeTabFromPath(pathname: string): TopTabId {
-  if (pathname === '/stage') return 'stage';
+  if (pathname === '/stage' || pathname === '/cutscene') return 'stage';
   if (pathname === '/viewer') {
     return 'viewer';
   }
@@ -182,7 +183,7 @@ export function TitleBar() {
 
   const navItems: ReadonlyArray<{
     id: TopTabId;
-    to: '/stage' | '/library' | '/queue' | '/viewer' | '/gamebanana' | '/deps';
+    to: '/cutscene' | '/library' | '/queue' | '/viewer' | '/gamebanana' | '/deps';
     label: string;
     Icon: typeof LibraryIcon;
     badge?: number;
@@ -195,8 +196,8 @@ export function TitleBar() {
       Icon: QueueIcon,
       badge: runningJobs || undefined,
     },
-    { id: 'stage', to: '/stage', label: t('nav.stage'), Icon: PlayIcon },
     { id: 'viewer', to: '/viewer', label: t('nav.viewer', '3D 预览'), Icon: ViewerIcon },
+    { id: 'stage', to: '/cutscene', label: t('nav.cutscene'), Icon: FilmIcon },
     {
       id: 'gamebanana',
       to: '/gamebanana',
@@ -233,7 +234,7 @@ export function TitleBar() {
         </div>
 
         <nav className="studio-nav-capsule" aria-label={t('shell.primaryNav', '主导航')}>
-          {navItems.filter(item => !macDesktop || (item.id !== 'queue' && item.id !== 'library')).map(({ id, to, label, Icon, badge }) => {
+          {navItems.filter(item => !macDesktop || item.id !== 'queue').map(({ id, to, label, Icon, badge }) => {
             const active = activeTab === id;
             return (
               <button

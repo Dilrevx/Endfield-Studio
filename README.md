@@ -12,7 +12,7 @@ Desktop mod workbench for *Arknights: Endfield* covering **EFF**, **EFMI (XXMI)*
 
 <img src="docs/screenshots/01-home.png" width="860" alt="Endfield Studio overview">
 
-For the experimental Apple Silicon viewer, see [macOS Stage](docs/macos-stage.md). The built-in scenes and local GLB playback work without a game install.
+See [macOS cutscene and stage preview](docs/macos-stage.md) for the experimental Apple Silicon build. Cutscenes reads the Warfarin catalog and supports camera control, per-actor motion and temporary GLB replacements. The local stage supports offline GLBs. Neither preview requires the game.
 
 ## Quick Start
 

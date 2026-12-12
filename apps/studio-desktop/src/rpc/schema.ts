@@ -757,6 +757,11 @@ export interface RpcEndpoint<P, R> {
 }
 
 export interface RpcMethodMap {
+  'viewer.cutscenes': RpcEndpoint<void, { ids: string[] }>;
+  'viewer.cutscene': RpcEndpoint<
+    { id: string; language: 'CN' | 'EN' },
+    import('../viewer/cutscene/timeline').SceneDocument
+  >;
   // App & FS
   'app.info': RpcEndpoint<void, AppInfo>;
   'app.shutdown': RpcEndpoint<void, { ok?: boolean }>;

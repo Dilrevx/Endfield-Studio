@@ -350,6 +350,7 @@ def motion_asset(data_root: Path, kind: str, file: str) -> Path:
         'audio': 'm4a',
         'textures': 'bin',
         'models': 'bin',
+        'clips': 'bin',
     }
     if kind not in suffixes or not re.fullmatch(r'[0-9a-f]{16}\.' + suffixes[kind], file):
         raise ValueError('invalid motion asset')

@@ -31,6 +31,7 @@ import { LibraryGridCard } from './LibraryGridCard';
 import { LibraryListRow } from './LibraryListRow';
 import { LibraryCharRail, LibraryToolbar } from './LibraryToolbar';
 import { normalizeEcoScan, openLocalPath, type LibraryItem } from './libraryTypes';
+import { macDesktop } from '../../native/macos';
 import { useLibraryController } from './useLibraryController';
 
 export type { EffModEntry as ModEntry } from '../../rpc/schema';
@@ -123,6 +124,23 @@ export function LibraryPage({
         : t('nav.library');
 
   if (ecosystem === 'eff' && ctl.error.includes('game directory is not configured')) {
+    if (macDesktop) {
+      return (
+        <PageContainer>
+          <PageHeader title={pageTitle} />
+          <StudioCard padding="18px">
+            <Text size={300}>{t('cutscene.localLibrary')}</Text>
+            <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
+              <Button appearance="primary" onClick={() => void navigate({ to: '/cutscene' })}>
+                {t('nav.cutscene')}
+              </Button>
+              <Button onClick={() => void navigate({ to: '/viewer' })}>{t('nav.viewer')}</Button>
+              <Button onClick={() => void navigate({ to: '/stage' })}>{t('cutscene.local')}</Button>
+            </div>
+          </StudioCard>
+        </PageContainer>
+      );
+    }
     return (
       <PageContainer>
         <PageHeader title={pageTitle} />

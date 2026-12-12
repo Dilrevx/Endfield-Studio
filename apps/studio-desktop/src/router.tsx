@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { macDesktop } from './native/macos';
-import { Navigate, createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { Spinner } from '@fluentui/react-components';
 import { Shell } from './components/Shell';
 import { HomePage } from './pages/home/HomePage';
@@ -24,6 +23,9 @@ const LibraryPage = lazy(() =>
 );
 const ViewerPage = lazy(() =>
   import('./pages/viewer/ViewerPage').then((m) => ({ default: m.ViewerPage })),
+);
+const CutscenePage = lazy(() =>
+  import('./pages/viewer/CutscenePage').then((m) => ({ default: m.CutscenePage })),
 );
 const GamebananaPage = lazy(() =>
   import('./pages/gamebanana/GamebananaPage').then((m) => ({ default: m.GamebananaPage })),
@@ -67,7 +69,7 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: () => macDesktop ? <Navigate to="/stage" replace /> : <LibraryPage ecosystem="eff" />,
+  component: () => <LibraryPage ecosystem="eff" />,
 });
 const effOverviewRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -131,7 +133,12 @@ const queueRoute = createRoute({
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/library',
-  component: () => macDesktop ? <Navigate to="/viewer" replace /> : <LibraryPage ecosystem="eff" />,
+  component: () => <LibraryPage ecosystem="eff" />,
+});
+const cutsceneRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/cutscene',
+  component: CutscenePage,
 });
 const stageRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -177,6 +184,7 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   viewerRoute,
   stageRoute,
+  cutsceneRoute,
   gamebananaRoute,
   gamebananaDetailRoute,
   depsRoute,

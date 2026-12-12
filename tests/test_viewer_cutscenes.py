@@ -1,0 +1,79 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+from studio.server.methods import build_registry
+from studio.server.rpc import JsonRpcError
+from studio.viewer.cutscenes import read_cutscene
+
+
+class CutsceneTest(TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.folder = self.root / 'inputs/warfarin/data'
+        self.folder.mkdir(parents=True)
+        self.index = {'cutscenes': {'example': 'a' * 16 + '.json'}}
+        mock = patch('studio.viewer.cutscenes.load_catalog', return_value=(self.index, 'version'))
+        mock.start()
+        self.addCleanup(mock.stop)
+        self.model = 'models/' + 'd' * 16 + '.bin'
+        self.motion = 'clips/' + 'e' * 16 + '.bin'
+        self.text = 'data/' + 'f' * 16 + '.json'
+        self.pose = {'position': [0, 0, 0], 'quaternion': [0, 0, 0, 1]}
+        self.write('a', {'format': 'warfstudio.scene-assets', 'files': [
+            {'kind': 'scene', 'file': 'data/' + 'b' * 16 + '.json'},
+            {'kind': 'model', 'file': self.model}, {'kind': 'clip', 'file': self.motion}],
+            'languages': {'text': {'CN': [{'file': self.text}]}}})
+        self.write('f', {'format': 'warfstudio.scene-text', 'lines': {'key': {'text': '你好'}}})
+        self.scene = {'format': 'warfstudio.cutscene', 'id': 'example',
+                      'languages': {'text': {'CN': self.text}},
+                      'actors': [{'index': n, 'character': 'same', 'model': self.model,
+                                  'spawn': self.pose} for n in (0, 2)],
+                      'nodes': [{'id': 'abc', 'line': {'Qqqo': 'key', 'text': 'Hi'}, 'actions': [
+                          {'kind': 'camera', 'valid': False},
+                          {'kind': 'camera', 'pose': self.pose, 'at': 3},
+                          {'kind': 'teleport_all', 'actors': [{'actor': 2, **self.pose}]},
+                          {'kind': 'anim', 'actor': 0, 'montage': {
+                              'loop': {'file': self.motion}, 'end': {'file': 'clips/../bad'}}},
+                          {'kind': 'show_hide', 'hide': [2, 99]},
+                      ]}]}
+        self.write('b', self.scene)
+
+    def write(self, key, value):
+        (self.folder / (key * 16 + '.json')).write_text(json.dumps(value), encoding='utf8')
+
+    def test_rpc_uses_manifest_and_keeps_duplicate_character_instances(self):
+        registry = build_registry()
+        ctx = SimpleNamespace(data_root=self.root)
+        self.assertEqual(registry['viewer.cutscenes'](ctx, {}), {'ids': ['example']})
+        scene = registry['viewer.cutscene'](ctx, {'id': 'example'})
+        self.assertEqual([actor['index'] for actor in scene['actors']], [0, 2])
+        node = scene['nodes'][0]
+        self.assertEqual(node['text'], '你好')
+        self.assertGreaterEqual(node['duration'], 3)
+        self.assertEqual([a['kind'] for a in node['actions']], ['camera', 'pose', 'motion', 'visible'])
+        self.assertIsNone(node['actions'][2]['end'])
+        self.assertEqual(node['actions'][2]['loop'], self.motion.split('/')[1])
+        self.assertEqual(read_cutscene(self.root, 'example', 'EN')['nodes'][0]['text'], 'Hi')
+
+    def test_rejects_unknown_scene_and_untrusted_references(self):
+        registry = build_registry()
+        ctx = SimpleNamespace(data_root=self.root)
+        for value in (None, '../x', 'https://example.invalid/test', []):
+            with self.assertRaises(JsonRpcError):
+                registry['viewer.cutscene'](ctx, {'id': value})
+        for prop, value in [('model', 'models/' + '0' * 16 + '.bin'), ('index', 2),
+                            ('spawn', dict(self.pose, position=[0, float('nan'), 2]))]:
+            with self.subTest(prop=prop):
+                actor = self.scene['actors'][0]
+                before = actor[prop]
+                actor[prop] = value
+                self.write('b', self.scene)
+                with self.assertRaises(ValueError):
+                    read_cutscene(self.root, 'example', 'CN')
+                actor[prop] = before

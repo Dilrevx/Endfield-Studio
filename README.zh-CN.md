@@ -12,7 +12,7 @@
 
 <img src="docs/screenshots/zh/01-home.png" width="860" alt="Endfield Studio 总览">
 
-Apple Silicon 用户可按 [macOS 舞台预览](docs/macos-stage.md) 构建实验版。内置演出、日常预设和本地 GLB 播放无需安装游戏。
+Apple Silicon 用户可按 [macOS 剧情与舞台预览](docs/macos-stage.md) 构建实验版。「剧情」可读取 Warfarin 目录、接管镜头与角色、临时替换 GLB。「本地舞台」保留离线预设。两种预览均无需安装游戏。
 
 ## 快速开始
 
