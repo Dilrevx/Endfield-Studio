@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import { macDesktop } from '../../native/macos';
 import { Spinner, Text } from '@fluentui/react-components';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +49,7 @@ export function ViewerEntryModal({
   pickerProps,
 }: ViewerEntryModalProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const loadPct =
     loadProgress.total > 0
@@ -165,6 +167,10 @@ export function ViewerEntryModal({
                 </Text>
               </div>
               <div className="wf-entry-actions">
+                {!optional && <button type="button" className="wf-entry-pick-btn"
+                  onClick={() => void navigate({ to: '/characters' })}>
+                  <ViewerIcon size={15} />{t('browser.roster')}
+                </button>}
                 <button type="button" className="wf-entry-pick-btn" onClick={onPickFolder}>
                   <FolderIcon size={15} />
                   <span>{t('viewer.pickFolder')}</span>

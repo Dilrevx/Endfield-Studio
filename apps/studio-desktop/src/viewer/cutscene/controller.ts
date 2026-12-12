@@ -74,7 +74,10 @@ export class CutsceneController {
     return this.timeline.nodes[this.nodeIndex];
   }
 
-  async load(model = readModel, motion = readMotion) {
+  async load(
+    model: (actor: SceneDocument['actors'][number]) => Promise<Binding> = readModel,
+    motion = readMotion,
+  ) {
     const tasks: (() => Promise<void>)[] = [];
     for (const actor of this.doc.actors) {
       tasks.push(async () => {

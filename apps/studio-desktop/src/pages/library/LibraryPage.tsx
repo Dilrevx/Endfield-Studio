@@ -131,7 +131,10 @@ export function LibraryPage({
           <StudioCard padding="18px">
             <Text size={300}>{t('cutscene.localLibrary')}</Text>
             <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
-              <Button appearance="primary" onClick={() => void navigate({ to: '/cutscene' })}>
+              <Button appearance="primary" onClick={() => void navigate({ to: '/characters' })}>
+                {t('browser.roster')}
+              </Button>
+              <Button onClick={() => void navigate({ to: '/cutscene' })}>
                 {t('nav.cutscene')}
               </Button>
               <Button onClick={() => void navigate({ to: '/viewer' })}>{t('nav.viewer')}</Button>

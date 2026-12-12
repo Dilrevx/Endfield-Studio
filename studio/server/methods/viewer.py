@@ -17,7 +17,7 @@ from studio.core.characters import list_characters
 from studio.core.mod_library.service import resolve_plugin_dir, scan_eff_library
 from studio.server.context import ServerContext
 from studio.server.rpc import invalid_params
-from studio.viewer.cutscenes import read_cutscene, scene_index
+from studio.viewer.cutscenes import character_catalog, read_cutscene, scene_index
 from studio.viewer.package_descriptor import (
     describe_package as _describe_package_impl,
 )
@@ -452,6 +452,19 @@ def register(registry: dict) -> None:
             'file': dest.name,
             'character': chr_key,
         }
+
+    def viewer_characters(ctx: ServerContext, params):
+        character = params.get('character', '') if isinstance(params, dict) else ''
+        if not isinstance(character, str):
+            raise invalid_params('Expected a character ID')
+        names = {} if character else {
+            entry['internal']: entry['display_name'] for entry in list_characters(ctx.resource_root)
+            if entry.get('internal') and entry.get('display_name')
+        }
+        try:
+            return character_catalog(ctx.data_root, names, character)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise invalid_params(str(exc)) from exc
 
     def viewer_cutscenes(ctx: ServerContext, params):
         return {'ids': list(scene_index(ctx.data_root))}
@@ -1042,6 +1055,7 @@ def register(registry: dict) -> None:
 
     registry['viewer.describe'] = viewer_describe
     registry['viewer.texture'] = viewer_texture
+    registry['viewer.characters'] = viewer_characters
     registry['viewer.cutscenes'] = viewer_cutscenes
     registry['viewer.cutscene'] = viewer_cutscene
     registry['viewer.motionAsset'] = viewer_motion_asset

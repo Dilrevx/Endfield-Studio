@@ -156,3 +156,37 @@ def read_cutscene(root: Path, scene_id: str, language: str) -> dict:
     if not actors or not nodes:
         raise ValueError('Empty cutscene')
     return {'id': scene_id, 'actors': actors, 'nodes': nodes}
+
+
+def character_catalog(root: Path, names: dict[str, str], character: str = '') -> dict:
+    """List the viewer's original models, or one model's existing clip index."""
+    catalog, _ = load_catalog(root / 'work' / 'warfarin-cache')
+    models = catalog.get('models') or {}
+    result = []
+    for key, record in models.items():
+        if not re.fullmatch(r'chr_[A-Za-z0-9_]+', key) or (character and key != character):
+            continue
+        model = record.get('model') or {}
+        glb = model.get('glb')
+        if not isinstance(glb, str) or not re.fullmatch(r'[0-9a-f]{16}\.bin', glb):
+            continue
+        result.append({'id': key, 'model': glb, 'name': record.get('name') or key,
+                       'localName': names.get(key, ''), 'bytes': sum((model.get('bytes') or {}).values())})
+    if not character:
+        if not result:
+            raise ValueError('Warfarin character catalog unavailable')
+        return {'characters': result}
+    if not result:
+        raise ValueError('Unknown character')
+    key = models[character].get('clips')
+    if not key:
+        return {'clips': []}
+    entries = json.loads(motion_asset(root, 'data', key).read_bytes())
+    if not isinstance(entries, list):
+        raise ValueError('Invalid clip catalog')
+    clips = [{'name': str(clip.get('name') or clip['file']), 'file': clip['file'],
+              'source': str(clip.get('source') or ''), 'duration': _number(clip.get('duration')),
+              'loop': bool(clip.get('loop'))}
+             for clip in entries if isinstance(clip, dict)
+             and re.fullmatch(r'[0-9a-f]{16}\.bin', str(clip.get('file')))]
+    return {'clips': clips}

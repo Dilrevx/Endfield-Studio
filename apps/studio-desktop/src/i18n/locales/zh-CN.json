@@ -19,6 +19,24 @@
     "bemConvert": "BEM 转换",
     "bemLibrary": "BEM 模组库"
   },
+  "browser": {
+    "roster": "在线角色库",
+    "packages": "本地模型包",
+    "open": "打开模型",
+    "choose": "选择角色",
+    "help": "从 Warfarin 读取原模型与贴图，动作按需加载。无需安装游戏。",
+    "motions": "动作",
+    "search": "搜索动作名称或分类",
+    "fit": "全身",
+    "portrait": "半身",
+    "none": "没有匹配的动作",
+    "reload": "重新加载",
+    "noMesh": "模型中没有可用的网格",
+    "waiting": "正在加载角色与贴图",
+    "loadingClip": "正在读取动作",
+    "searchChar": "按名称搜索角色",
+    "rosterTip": "拖动旋转 · 滚动缩放 · 右键平移"
+  },
   "cutscene": {
     "motion": "跟随剧情动作",
     "idle": "待机",

@@ -19,6 +19,24 @@
     "bemConvert": "BEM Convert",
     "bemLibrary": "BEM Library"
   },
+  "browser": {
+    "roster": "Online characters",
+    "packages": "Local packages",
+    "open": "Open model",
+    "choose": "Select a character",
+    "help": "Models and textures come from Warfarin. Clips load on demand. No game installation needed.",
+    "motions": "Clips",
+    "search": "Search by clip or category",
+    "fit": "Full body",
+    "portrait": "Portrait",
+    "none": "No matching clips",
+    "reload": "Reload",
+    "noMesh": "No visible meshes",
+    "waiting": "Loading model and textures",
+    "loadingClip": "Loading clip",
+    "searchChar": "Search by name",
+    "rosterTip": "Drag to orbit · Scroll to zoom · Right-drag to pan"
+  },
   "cutscene": {
     "motion": "Follow motion",
     "idle": "Idle",

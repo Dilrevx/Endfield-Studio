@@ -39,7 +39,7 @@ EXPECTED_METHODS = {
     'library.delete', 'library.import', 'library.getSwitches', 'library.saveSwitches',
     'library.textureDiagnostics', 'library.optimizeTextures', 'library.drop', 'library.efmiBatch',
     'library.profiles.list', 'library.profiles.save', 'library.profiles.apply', 'library.profiles.delete',
-    'viewer.cutscenes', 'viewer.cutscene',
+    'viewer.characters', 'viewer.cutscenes', 'viewer.cutscene',
     'viewer.describe', 'viewer.texture', 'viewer.clips', 'viewer.fetchClip', 'viewer.potential', 'viewer.motionAsset', 'viewer.stage', 'viewer.decoClip', 'viewer.saveState', 'viewer.listPackages', 'viewer.faceRig', 'viewer.savePreview',
     'gb.categories', 'gb.feed', 'gb.detail', 'gb.posts', 'gb.postReplies', 'gb.updates',
     'gb.download.start', 'gb.download.redeploy', 'gb.download.list', 'gb.download.cancel', 'gb.download.remove', 'gb.download.clear',

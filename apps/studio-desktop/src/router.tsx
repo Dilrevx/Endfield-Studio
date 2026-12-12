@@ -24,6 +24,9 @@ const LibraryPage = lazy(() =>
 const ViewerPage = lazy(() =>
   import('./pages/viewer/ViewerPage').then((m) => ({ default: m.ViewerPage })),
 );
+const CharacterBrowser = lazy(() =>
+  import('./pages/viewer/CharacterBrowser').then((m) => ({ default: m.CharacterBrowser })),
+);
 const CutscenePage = lazy(() =>
   import('./pages/viewer/CutscenePage').then((m) => ({ default: m.CutscenePage })),
 );
@@ -135,6 +138,11 @@ const libraryRoute = createRoute({
   path: '/library',
   component: () => <LibraryPage ecosystem="eff" />,
 });
+const characterRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/characters',
+  component: CharacterBrowser,
+});
 const cutsceneRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/cutscene',
@@ -185,6 +193,7 @@ const routeTree = rootRoute.addChildren([
   viewerRoute,
   stageRoute,
   cutsceneRoute,
+  characterRoute,
   gamebananaRoute,
   gamebananaDetailRoute,
   depsRoute,

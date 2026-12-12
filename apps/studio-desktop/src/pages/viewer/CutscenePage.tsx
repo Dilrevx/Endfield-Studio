@@ -89,6 +89,7 @@ export function CutscenePage() {
           </select>
         )}
         <span className="cs-grow" />
+        <button onClick={() => void navigate({ to: '/characters' })}>{t('browser.roster')}</button>
         <button onClick={() => void navigate({ to: '/stage' })}>
           <FolderIcon />
           {t('cutscene.local')}

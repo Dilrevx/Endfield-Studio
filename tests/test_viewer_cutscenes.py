@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from studio.server.methods import build_registry
 from studio.server.rpc import JsonRpcError
-from studio.viewer.cutscenes import read_cutscene
+from studio.viewer.cutscenes import character_catalog, read_cutscene
 
 
 class CutsceneTest(TestCase):
@@ -77,3 +77,21 @@ class CutsceneTest(TestCase):
                 with self.assertRaises(ValueError):
                     read_cutscene(self.root, 'example', 'CN')
                 actor[prop] = before
+
+    def test_character_browser_only_resolves_real_model_and_clip_entries(self):
+        self.index['models'] = {
+            'chr_01_test': {'model': {'glb': 'a' * 16 + '.bin', 'bytes': {'body': 12}},
+                            'clips': 'c' * 16 + '.json', 'name': 'Sample'},
+            'chr_02_bad': {'model': {'glb': '../bad.bin'}},
+            'npc_test': {'model': {'glb': 'e' * 16 + '.bin'}},
+        }
+        self.write('c', [{'file': 'e' * 16 + '.bin', 'name': 'idle', 'loop': True},
+                         {'file': '../../not-a-clip'}])
+        data = character_catalog(self.root, {'chr_01_test': '测试'})['characters']
+        self.assertEqual(len(data), 1)
+        self.assertEqual(data[0]['localName'], '测试')
+        self.assertEqual(data[0]['bytes'], 12)
+        clips = character_catalog(self.root, {}, data[0]['id'])['clips']
+        self.assertEqual([clip['name'] for clip in clips], ['idle'])
+        with self.assertRaises(ValueError):
+            character_catalog(self.root, {}, '../outside')

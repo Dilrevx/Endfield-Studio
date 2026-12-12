@@ -756,7 +756,14 @@ export interface RpcEndpoint<P, R> {
   result: R;
 }
 
+export type CatalogCharacter = { id: string; name: string; localName: string; bytes: number; model: string };
+export type CatalogClip = { file: string; name: string; source: string; duration: number; loop: boolean };
+
 export interface RpcMethodMap {
+  'viewer.characters': RpcEndpoint<
+    { character: string } | void,
+    { characters: CatalogCharacter[] } | { clips: CatalogClip[] }
+  >;
   'viewer.cutscenes': RpcEndpoint<void, { ids: string[] }>;
   'viewer.cutscene': RpcEndpoint<
     { id: string; language: 'CN' | 'EN' },

@@ -34,7 +34,7 @@ type TopTabId = 'stage' | 'library' | 'queue' | 'viewer' | 'gamebanana' | 'setti
 
 function activeTabFromPath(pathname: string): TopTabId {
   if (pathname === '/stage' || pathname === '/cutscene') return 'stage';
-  if (pathname === '/viewer') {
+  if (pathname === '/viewer' || pathname === '/characters') {
     return 'viewer';
   }
   if (pathname === '/gamebanana' || pathname.startsWith('/gamebanana/')) {

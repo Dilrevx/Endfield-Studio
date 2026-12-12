@@ -3,6 +3,7 @@ import { studioFileUrl } from '../../files/studioFileUrl';
 import { call } from '../../rpc/client';
 import { loadClip } from '../animation';
 import { loadStudioGltf } from '../motionDecor';
+import { prepareCatalogMaterials } from './catalogMaterials';
 import { openAsset } from '../stage/assets';
 import { disposeTree } from '../stage/objects';
 import type { Actor, Motion } from './timeline';
@@ -23,9 +24,13 @@ export async function readMotion(file: string) {
   return clip;
 }
 
-export async function readModel(actor: Actor) {
+export async function readModel(actor: Pick<Actor, 'model' | 'character'>) {
   const gltf = await loadStudioGltf('models', actor.model);
-  return new Binding(gltf.scene, actor.character);
+  const releaseMasks = await prepareCatalogMaterials(gltf);
+  return new Binding(gltf.scene, actor.character, undefined, () => {
+    disposeTree(gltf.scene);
+    releaseMasks();
+  });
 }
 
 export async function readReplacement(file: File) {
@@ -85,7 +90,7 @@ export class Binding {
   sample(
     time: number,
     clips: Map<string, T.AnimationClip>,
-    actor: Actor,
+    actor: Pick<Actor, 'idle'>,
     cue: (Motion & { at: number }) | undefined,
     emotion: string,
     weight: number,
