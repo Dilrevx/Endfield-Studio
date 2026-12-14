@@ -160,7 +160,9 @@ export class CutsceneController {
   private tick = (dt: number) => {
     if (this.disposed) return;
     if (this.playing) {
+      const previous = this.time;
       this.time = Math.min(this.time + dt, this.timeline.duration);
+      for (const slot of this.slots.values()) slot.active?.advanceEffects(this.time - previous);
       if (this.time >= this.timeline.duration) this.playing = false;
     }
     this.sample(dt);

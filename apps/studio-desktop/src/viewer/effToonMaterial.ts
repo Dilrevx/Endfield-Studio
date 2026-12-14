@@ -11,7 +11,7 @@ import { catalogShadowShader } from './cutscene/catalogShadowShader';
 export type ToonRole = 'cloth' | 'skin' | 'face' | 'brow' | 'hair' | 'hairt' | 'eye' | 'fur';
 
 /** Warfarin's material extras store Unity inspector colors in sRGB; shaders receive linear values. */
-function unityColorChannelToLinear(value: number): number {
+export function unityColorChannelToLinear(value: number): number {
   if (value <= 0.04045) {
     return value / 12.92;
   }
@@ -384,7 +384,7 @@ vec3 sampleShadowLut3D(vec3 srgbCol) {
     return srgbToLinear3(mix(s0, s1, bf));
 }
 
-vec3 perturbNormalArb(vec3 n, float faceSign, vec3 worldPos, vec2 uv, vec3 mapN) {
+mat3 derivativeFrame(vec3 n, float faceSign, vec3 worldPos, vec2 uv) {
     vec3 q0 = dFdx(worldPos);
     vec3 q1 = dFdy(worldPos);
     vec2 st0 = dFdx(uv);
@@ -395,8 +395,75 @@ vec3 perturbNormalArb(vec3 n, float faceSign, vec3 worldPos, vec2 uv, vec3 mapN)
     vec3 b = q1perp * st0.y + q0perp * st1.y;
     float det = max(dot(t, t), dot(b, b));
     float scale = det <= 1e-12 ? 0.0 : inversesqrt(det) * faceSign;
-    return normalize(t * (mapN.x * scale) + b * (mapN.y * scale) + n * mapN.z);
+    return mat3(t * scale, b * scale, n);
 }
+
+vec3 perturbNormalArb(vec3 n, float faceSign, vec3 worldPos, vec2 uv, vec3 mapN) {
+    return normalize(derivativeFrame(n, faceSign, worldPos, uv) * mapN);
+}
+
+#ifdef CATALOG_MATERIAL
+uniform vec4 surfaceParams; // metallic, specular, coverage, smoothness without a packed map
+uniform vec3 skinResponse; // face tint, skin tint, highlight shift
+#endif
+
+#ifdef CATALOG_EYE
+uniform vec3 headUp;
+#endif
+#ifdef CATALOG_IRIS
+uniform float irisDepth;
+vec2 irisUv(vec3 normal, vec3 view) {
+    // Only shift the sampled pigment. The reflection stays on the corneal dome.
+    vec2 center = fract(vUv) - 0.5;
+    float fade = clamp(5.0 * (0.25 - dot(center, center)), 0.0, 1.0);
+    mat3 frame = derivativeFrame(normal, 1.0, vWorldPos, vec2(vUv.x, 1.0 - vUv.y));
+    if (dot(vWorldTangent, vWorldTangent) > 1e-6) {
+        frame[0] = normalize(vWorldTangent);
+        frame[1] = cross(normal, frame[0]) * vTangentSign;
+    }
+    vec3 direction = view * frame;
+    return vUv + direction.xy * vec2(-1.0, 0.25) * irisDepth * fade;
+}
+#endif
+
+#ifdef CATALOG_PARALLAX
+uniform sampler2D heightMap;
+uniform vec4 heightST;
+uniform vec3 heightTint;
+uniform vec3 heightParams; // depth, layer count, alpha weighting
+
+float heightAt(vec2 uv, vec2 dx, vec2 dy) {
+    float value = textureGrad(heightMap, uv, dx, dy).r;
+    #ifdef HEIGHT_SRGB
+        return srgbToLinear3(vec3(value)).r;
+    #else
+        return value;
+    #endif
+}
+
+float clothGlow(vec3 normal, vec3 view) {
+    // March through the relief in texture space, then interpolate across
+    // the last segment. Compute gradients before the divergent loop.
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    vec3 ray = view * derivativeFrame(normal, 1.0, vWorldPos, uv);
+    vec2 stepUV = vec2(-ray.x, ray.y) * heightParams.x / (max(ray.z, 0.001) * heightParams.y);
+    vec2 start = uv * heightST.xy + heightST.zw;
+    vec2 pos = vec2(start.x, 1.0 - start.y);
+    vec2 dx = dFdx(vUv), dy = dFdy(vUv);
+    float gap = 1.0;
+    for (int i = 1; i <= 21; ++i) {
+        float nextGap = 1.0 - float(i) / heightParams.y - heightAt(pos + stepUV, dx, dy);
+        if (nextGap < 0.0) {
+            pos += stepUV * (gap / (gap - nextGap));
+            break;
+        }
+        pos += stepUV;
+        gap = nextGap;
+        if (float(i) >= heightParams.y) break;
+    }
+    return heightAt(pos, dx, dy);
+}
+#endif
 
 vec3 mappedNormal(vec2 packedXY, float scale, vec3 normal) {
     vec2 xy = 2.0 * packedXY - 1.0;
@@ -523,12 +590,19 @@ vec3 shadeHair(vec3 color, vec3 normal, vec3 view, vec3 light, vec4 mask, vec3 i
     vec3 primary = normalize(normal*(2.0*hairAnisotropy.x - 1.0) + strand);
     float band = clamp(mask.g * strandLobe(primary,halfDirection,200.0), 0.0, 1.0);
     float rampV = dot(primary,halfDirection)>0.0 ? facing*facing : 0.0;
+    #ifdef CATALOG_MATERIAL
+        rampV = 1.0 - rampV;
+    #endif
     vec3 primaryColor = useSpecRamp > 0.5
         ? texture2D(specRampMap,clamp(vec2(band,rampV),0.002,0.998)).rgb : vec3(1.0);
     primaryColor *= band * facing;
     float peak = max(primaryColor.r,max(primaryColor.g,primaryColor.b));
     if (useLineMap > 0.5) {
-        float line = texture2D(lineMap, vUv*lineMapST.xy + lineMapST.zw).r;
+        vec2 lineUV = vUv * lineMapST.xy + lineMapST.zw;
+        #ifdef CATALOG_MATERIAL
+            lineUV.y = 1.0 - (1.0 - vUv.y) * lineMapST.y - lineMapST.w;
+        #endif
+        float line = texture2D(lineMap, lineUV).r;
         float stripes = ceil(max(fract(vUv.x*hairLine.y)-0.5,0.0));
         float lineValue = mix(1.0, mix(stripes,1.0-line,hairLine.x),hairLine.w);
         vec3 lineStrand = normalize(normal*(2.0*hairLine.z-1.0) + strand);
@@ -568,7 +642,11 @@ void main() {
     vec3 v = normalize(cameraPosition - vWorldPos);
     vec3 l = normalize(lightDir);
 
-    vec4 c = useDiffuse > 0.5 ? texture2D(diffuseMap, vUv) : vec4(1.0);
+    vec2 surfaceUv = vUv;
+    #ifdef CATALOG_IRIS
+        surfaceUv = irisUv(normalize(vNormal), v);
+    #endif
+    vec4 c = useDiffuse > 0.5 ? texture2D(diffuseMap, surfaceUv) : vec4(1.0);
     if (alphaTestCutoff > 0.0 && c.a < alphaTestCutoff) {
         discard;
     }
@@ -608,7 +686,31 @@ void main() {
     float skin = roleSkin;
     float hair = roleHair;
     float eye = roleEye;
-    vec4 packedMap = useLightMap > 0.5 ? texture2D(lightMap, vUv) : vec4(matMetallic, 1.0, 1.0, 0.5);
+    #ifdef CATALOG_MATERIAL
+        vec4 fallbackMap = surfaceParams;
+        vec3 skinParams = skinResponse;
+    #else
+        vec4 fallbackMap = vec4(matMetallic, 1.0, 1.0, 0.5);
+        vec3 skinParams = vec3(0.7, 0.3, 0.03);
+    #endif
+    vec2 irisDisk = fract(vUv) * 2.0 - 1.0;
+    float irisCoverage = step(dot(irisDisk, irisDisk), 1.0);
+    #ifdef CATALOG_EYE
+        // Lighting on the eye layers follows the horizontal plane of the head.
+        vec3 horizontal = l - headUp * dot(l, headUp);
+        if (dot(horizontal, horizontal) > 1e-8) l = normalize(horizontal);
+        skin = 0.0;
+    #endif
+    #ifdef CATALOG_IRIS
+        mat3 frame = derivativeFrame(geometryNormal, faceSign, vWorldPos, vUv);
+        frame[0] *= inversesqrt(max(dot(frame[0], frame[0]), 1e-12));
+        frame[1] *= inversesqrt(max(dot(frame[1], frame[1]), 1e-12));
+        float domeZ = sqrt(max(1.0 - dot(irisDisk, irisDisk), 0.0));
+        vec2 slope = irisDisk * eyeMatcapScale;
+        vec3 cornea = frame * vec3(-slope, domeZ);
+        if (irisCoverage > 0.5) n = normalize(frame * vec3(slope * 0.125, max(domeZ, 1e-5)));
+    #endif
+    vec4 packedMap = useLightMap > 0.5 ? texture2D(lightMap, vUv) : fallbackMap;
     float occlusion = roleEye > 0.5 ? 1.0 : catalogOcclusion(vWorldPos, geometryNormal, l);
     float rangeBias = -efmiLightArea;
     float surfaceCosine = dot(n, l) + rangeBias;
@@ -619,8 +721,6 @@ void main() {
     float faceRimMask = 0.0;
     float maskCoverage = skin > 0.5 ? diffuseAlpha : packedMap.b;
     vec3 litTone = albedo;
-    vec2 irisDisk = fract(vUv) * 2.0 - 1.0;
-    float irisCoverage = step(dot(irisDisk, irisDisk), 1.0);
     if (eye > 0.5) {
         // The iris atlas stores its scattering mask in A. The separately
         // skinned catchlight vertices occupy the corners outside the iris disc.
@@ -636,16 +736,24 @@ void main() {
         vec4 mask = useMaterialMap > 0.5 ? texture2D(materialMap, vUv) : vec4(1.0, 0.0, 1.0, 0.0);
         edge = mask.g;
         surfaceCosine = mix(efmiFaceLighting(l, vUv, forward, right), surfaceCosine, edge);
-        vec2 cameraHead = vec2(dot(-v, right), dot(-v, forward));
+        #ifdef CATALOG_MATERIAL
+            vec3 headView = cameraBackAxis;
+        #else
+            vec3 headView = -v;
+        #endif
+        vec2 cameraHead = vec2(dot(headView, right), dot(headView, forward));
         float facing = cameraHead.y / max(length(cameraHead), 0.0001);
         occlusion = mix(1.0, occlusion, max(mask.b * smoothstep(0.0, 1.0, 1.5 - 2.0 * facing), edge));
         cameraFacing = diffuseAlpha * mix(1.0, occlusion, edge);
-        float edgeTint = mask.r * mix(0.7, 0.3, mask.b) * mix(clamp(facing + 0.5, 0.0, 1.0), 1.0, edge);
+        float edgeTint = mask.r * mix(skinParams.x, skinParams.y, mask.b) * mix(clamp(facing + 0.5, 0.0, 1.0), 1.0, edge);
         litTone *= mix(vec3(1.0), sdfRimColor, clamp(0.85 * (1.0 - viewCosine) * edgeTint, 0.0, 1.0));
         faceRim = smoothstep(0.9, 1.0, abs(facing));
         faceRimMask = mask.a;
     } else if (skin > 0.5) {
         cameraFacing = diffuseAlpha * occlusion;
+        #ifdef CATALOG_MATERIAL
+            litTone *= mix(vec3(1.0), sdfRimColor, clamp(0.85 * (1.0 - viewCosine) * skinParams.y, 0.0, 1.0));
+        #endif
     }
 
     vec4 ramp = efmiRamp(surfaceCosine, hair);
@@ -662,23 +770,38 @@ void main() {
     #endif
     vec3 shadowTone = shadowBase * (0.96 * skinLightAmb * efmiShadowBrightness / 0.55);
     vec3 deepTone = shadowTone * 0.65;
-    if (useShadowLut < 0.5) deepTone = mix(vec3(efmiLuma(deepTone)), deepTone, 1.2);
+    #ifdef CATALOG_MATERIAL
+        deepTone = mix(vec3(efmiLuma(deepTone)), deepTone, 1.2);
+    #else
+        if (useShadowLut < 0.5) deepTone = mix(vec3(efmiLuma(deepTone)), deepTone, 1.2);
+    #endif
     vec3 surface = mix(deepTone, shadowTone, clamp(ramp.a + cameraFacing, 0.0, 1.0));
     surface = efmiRampTint(mix(surface, litTone * 0.96, lit), ramp.rgb);
-    vec3 irradiance = efmiIrradiance(n, lit, skin);
+    #ifdef CATALOG_EYE
+        vec3 irradiance = efmiIrradiance(vec3(0.0), lit, skin);
+    #else
+        vec3 irradiance = efmiIrradiance(n, lit, skin);
+    #endif
     vec3 toon = surface * irradiance;
+    #ifdef CATALOG_PREMULTIPLY
+        toon *= diffuseAlpha * baseColor.a;
+    #endif
     vec3 highlightLight = irradiance * mix(skinLightAmb, 1.0, lit) * (0.5 + 0.5 * lit);
 
     if (face > 0.5 && useHighlightMap > 0.5) {
-        vec2 highlightUV = vUv + vec2(-dot(v, right) * 0.03, 0.0);
+        vec2 highlightUV = vUv + vec2(-dot(v, right) * skinParams.z, 0.0);
         toon += texture2D(highlightMap, highlightUV).rgb * highlightLight;
     }
 
     if (eye > 0.5) {
         if (useMatcap > 0.5 && irisCoverage > 0.5) {
-            vec3 dome = vec3(-irisDisk * eyeMatcapScale, sqrt(max(0.0, 1.0 - dot(irisDisk, irisDisk))));
-            vec3 worldN = perturbNormalArb(geometryNormal, faceSign, vWorldPos, vUv, dome);
-            vec2 matUv = (mat3(viewMatrix) * worldN).xy * 0.5 + 0.5;
+            #ifdef CATALOG_IRIS
+                vec2 matUv = normalize(mat3(viewMatrix) * cornea).xy * vec2(0.5, -0.5) + 0.5;
+            #else
+                vec3 dome = vec3(-irisDisk * eyeMatcapScale, sqrt(max(0.0, 1.0 - dot(irisDisk, irisDisk))));
+                vec3 worldN = perturbNormalArb(geometryNormal, faceSign, vWorldPos, vUv, dome);
+                vec2 matUv = (mat3(viewMatrix) * worldN).xy * 0.5 + 0.5;
+            #endif
             vec4 sampleColor = texture2D(matcapMap, matUv);
             vec3 reflection = srgbToLinear3(sampleColor.rgb) * eyeMatcapColor.a
                             + sampleColor.a * eyeMatcapColor.rgb;
@@ -689,9 +812,18 @@ void main() {
             if (useHairHighlight > 0.5) toon = shadeHair(toon,shineNormal,v,l,
                 useLightMap > 0.5 ? packedMap : vec4(1.0),highlightLight);
         #endif
-    } else {
+    }
+    #if !defined(CATALOG_BAND_SPECULAR) && !defined(CATALOG_EYE)
+    else {
         float roughness = 1.0 - packedMap.a;
         float alpha = max(roughness * roughness, 0.007812);
+        #ifdef CATALOG_MATERIAL
+            // Geometric specular antialiasing widens highlights on rapidly
+            // changing normals, e.g. metallic piping in a distant shot.
+            vec3 dx = dFdx(n), dy = dFdy(n);
+            float variance = min(0.3 * (dot(dx, dx) + dot(dy, dy)), 0.2);
+            alpha = sqrt(min(alpha * alpha + variance, 1.0));
+        #endif
         float alphaSquared = alpha * alpha;
         vec3 cameraBack = cameraBackAxis;
         vec3 specularHalf = normalize(l + 2.0 * normalize(vec3(cameraBack.x, l.y, cameraBack.z)) + 3.0 * v);
@@ -703,10 +835,16 @@ void main() {
         float specular = clamp(distribution * 0.5 / (2.0 * viewCosine + alpha + 0.0001) - 0.000061, 0.0, 20.0);
         if (useSpecRamp > 0.5) {
             float u = mix(distribution * (alphaSquared + 0.0001), viewCosine * viewCosine, specRampIridescence);
-            reflectance *= srgbToLinear3(texture2D(specRampMap, vec2(u, roughness * (1.0-packedMap.r))).rgb);
+            float row = roughness * (1.0 - packedMap.r);
+            #ifdef CATALOG_MATERIAL
+                reflectance *= texture2D(specRampMap, vec2(u, 1.0 - row)).rgb;
+            #else
+                reflectance *= srgbToLinear3(texture2D(specRampMap, vec2(u, row)).rgb);
+            #endif
         }
         toon += highlightLight * specular * reflectance * efmiSpecular * matSpecular;
     }
+    #endif
 
     vec3 radial = vWorldPos - vMeshOrigin;
     radial.y = 0.000061;
@@ -715,8 +853,30 @@ void main() {
 
     if (useEmission > 0.5) {
         vec3 emissive = srgbToLinear3(texture2D(emissionMap, vUv).rgb);
+        #ifdef CATALOG_PREMULTIPLY
+            emissive *= diffuseAlpha * baseColor.a;
+        #endif
         toon += emissive * emissionColor * emissionBrightness * emissionStrength;
     }
+
+    #ifdef CATALOG_PARALLAX
+        #ifdef HEIGHT_MAPPED_NORMAL
+            vec3 reliefNormal = n;
+        #else
+            vec3 reliefNormal = geometryNormal;
+        #endif
+        toon += heightTint * clothGlow(reliefNormal, v) * diffuseAlpha * mix(1.0, diffuseAlpha, heightParams.z);
+    #endif
+
+    #ifdef CATALOG_BAND_SPECULAR
+        float gloss = packedMap.a;
+        float nh = clamp(dot(n, normalize(l + v)), 0.0, 1.0);
+        float peak = gloss * pow(nh, exp2(3.0 + 6.0 * gloss));
+        float band = smoothstep(0.35, 0.6, peak) * step(0.0, dot(n, l));
+        vec3 sheen = useSpecRamp > 0.5 ? texture2D(specRampMap, vec2(nh, 1.0 - gloss)).rgb : vec3(1.0);
+        sheen *= mix(vec3(1.0), albedo * 2.0, packedMap.r);
+        toon += sheen * band * surfaceParams.g * lightColor * (efmiBrightness * 0.5) * efmiSpecular;
+    #endif
 
     // Opaque EFF albedo alpha carries lighting/iris masks. Passing it to the
     // transparent WebGL canvas lets the page background bleed through the eyes and skin.
@@ -740,6 +900,9 @@ attribute vec3 aOutlineNormal;
 uniform sampler2D outlineMaskMap;
 uniform float useOutlineMask;
 uniform float outlineWidth;
+#ifdef CATALOG_OUTLINE
+uniform float outlineDepth;
+#endif
 uniform vec2 viewport;
 uniform float roleFace;
 
@@ -774,13 +937,23 @@ void main() {
         direction.x *= res.y / res.x;
         float halfFov = atan(1.0 / max(abs(projectionMatrix[1][1]), 0.001));
         float w = clipPos.w;
-        float maskScale = useOutlineMask > 0.5 ? texture2D(outlineMaskMap, uv).r : 1.0;
-        vec2 offset = direction * (0.392699 / max(halfFov, 0.01) * outlineWidth * clamp(w * halfFov * 4.583663, 0.0, 1.0) * 0.005 * maskScale);
+        vec2 mask = useOutlineMask > 0.5 ? texture2D(outlineMaskMap, uv).rg : vec2(1.0);
+        vec2 offset = direction * (0.392699 / max(halfFov, 0.01) * outlineWidth * clamp(w * halfFov * 4.583663, 0.0, 1.0) * 0.005);
+        #ifndef CATALOG_OUTLINE
+            offset *= mask.r;
+        #endif
         vec2 minimum = min(max(w, 0.0), 1.570796 / max(halfFov, 0.01)) / res;
         offset = mix(sign(offset) * minimum, offset, step(minimum, abs(offset)));
+        #ifdef CATALOG_OUTLINE
+            // Apply width after the pixel minimum so a zero mask hides the line.
+            offset *= mask.r;
+            float depth = outlineDepth * mask.g;
+        #else
+            float depth = roleFace > 0.5 ? 0.0236 : 0.0;
+        #endif
         clipPos.xy += offset;
-        if (roleFace > 0.5) {
-            vec4 pushed = projectionMatrix * vec4(viewPos.xy, viewPos.z - 0.0236, 1.0);
+        if (depth != 0.0) {
+            vec4 pushed = projectionMatrix * vec4(viewPos.xy, viewPos.z - depth, 1.0);
             clipPos.z = pushed.z * w / max(abs(pushed.w), 0.0001);
         }
     }

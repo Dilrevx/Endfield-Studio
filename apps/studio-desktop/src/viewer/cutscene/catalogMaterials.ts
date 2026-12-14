@@ -11,6 +11,7 @@ import {
   createEffToonMaterial,
   updateEffToonFrame,
   type ToonRole,
+  unityColorChannelToLinear,
 } from '../effToonMaterial';
 import { createMeshEffectMaterial } from '../meshEffectMaterial';
 
@@ -22,7 +23,7 @@ function catalogRole(material: T.MeshStandardMaterial): ToonRole | null {
     case 'Qktu':
       return material.transparent ? 'hairt' : 'hair';
     case 'Qebg':
-      return textures?.Qmtx != null ? 'face' : 'skin';
+      return material.userData.floats?.Qamu !== 0 && textures?.Qmtx != null ? 'face' : 'skin';
     case 'Qpgh':
       return 'cloth';
     default:
@@ -131,7 +132,12 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: 
     }
     const role = catalogRole(material);
     if (material.map && role && extra.textures) {
+      // The glTF fallback can be OPAQUE even for a One / OneMinusSrcAlpha
+      // overlay. Its base layer is premultiplied before additive highlights.
+      const premultiplied = floats.Qfu4 === 1 && floats.Qaok === 1 && floats.Q5q2 === 10;
+      const transparent = premultiplied || material.transparent;
       const eye = role === 'eye';
+      const eyeLayer = eye || role === 'brow';
       const face = role === 'face';
       const hair = role === 'hair' || role === 'hairt';
       const slot = (key: string, flag?: string) =>
@@ -150,20 +156,22 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: 
         splitNormal,
         lineMap,
         outlineMask,
+        parallaxMap,
       ] = await Promise.all([
         slot('Qlc8', 'Q40d'),
         slot('Qy3l', 'Qqvq'),
         slot('Qzd7'),
-        slot('Qwcx', 'Q8vz'),
-        slot('Q58x', 'Qhyr'),
-        eye ? slot('Qaai') : null,
+        role === 'cloth' && floats.Q5di === 1 && !floats.Qqly ? null : slot('Qwcx', 'Q8vz'),
+        role === 'cloth' ? slot('Q58x', 'Qhyr') : null,
+        eye && floats.Qyaa !== 0 && floats.Qmnj !== 0 ? slot('Qaai') : null,
         slot('Qtvf', 'Qmg6'),
         face ? slot('Qmtx') : null,
         face ? slot('Q3kk') : null,
         face ? slot('Q0g0') : null,
         hair ? slot('Qkij') : null,
         hair ? slot('Q4nk') : null,
-        slot('Q4v8'),
+        !eye && floats.Qfcj !== 0 && floats.Qiqc !== 0 ? slot('Q4v8') : null,
+        role === 'cloth' ? slot('Q588', 'Qiex') : null,
       ]);
       const size = lut?.image as { width: number; height: number } | undefined;
       const toon = createEffToonMaterial({
@@ -183,6 +191,29 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: 
         splitNormal,
         lineMap,
         outlineMask,
+        shadowBrightness: floats.Queh ?? 0.5,
+        shadowSaturation: floats.Q7u8,
+        specRampIridescence: floats.Ql17,
+        specBumpScale: floats.Q0cm,
+        sdfRimColor: colors.Qdng ?? [1, 1, 1, 1],
+        anisotropyValue: floats.Q6zv,
+        anisotropyValue2: floats.Qp1t,
+        anisotropyIntensity: floats.Quo5,
+        anisotropyEdgeFade: floats.Qp5x,
+        anisotropyDirectionX: floats.Qjyo,
+        anisotropyRange2: floats.Qwtn,
+        anisotropyColor2: colors.Qnsb,
+        useLineTexture: floats.Qy3e !== 0,
+        lineAmount: floats.Qt59,
+        lineValue: floats.Qoi8,
+        lineIntensity: floats.Qv90,
+        lineRange: floats.Q1hg,
+        lineSaturation: floats.Qck6,
+        silkStockings: role === 'cloth' && floats.Q6lo === 1,
+        stockingDryColor: colors.Q1l9,
+        stockingColor: colors.Qpya,
+        stockingMin: floats.Qxl9,
+        stockingMax: floats.Q26k,
         lineMapScale: extra.st?.Q4nk?.slice(0, 2),
         lineMapOffset: extra.st?.Q4nk?.slice(2, 4),
         zTest: floats.Qakv,
@@ -200,11 +231,66 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: 
         eyeScatteringColor: colors.Q0ds,
         side: material.side,
         alphaCutoff: material.alphaTest,
-        transparent: material.transparent,
-        depthWrite: material.depthWrite,
+        transparent,
+        depthWrite: transparent && floats.Qero != null ? floats.Qero !== 0 : material.depthWrite,
       });
-      // Preserve HDR tints without clipping the bright iris rim.
-      toon.uniforms.exposure.value = eye ? 0.75 : 0.85;
+      if (premultiplied) {
+        toon.premultipliedAlpha = true;
+        if (floats.Qena === 1) toon.defines.CATALOG_PREMULTIPLY = 1;
+      }
+      toon.userData.catalogOutline = {
+        enabled: floats.Qfcj !== 0,
+        width: floats.Qs6f,
+        brightness: floats.Q2m7,
+        saturation: floats.Qtl8,
+        depth: floats.Q83f,
+      };
+      toon.defines.CATALOG_MATERIAL = 1;
+      // Some textiles use a thresholded highlight instead of GGX. They
+      // still read the specular ramp when the plain GGX variant skips it.
+      if (role === 'cloth' && floats.Qqly === 1 && light) toon.defines.CATALOG_BAND_SPECULAR = 1;
+      toon.uniforms.surfaceParams = {
+        value: new T.Vector4(
+          unityColorChannelToLinear(floats.Qcrw ?? 0),
+          floats.Qj88 ?? 1,
+          1,
+          floats.Qove ?? 0.5,
+        ),
+      };
+      toon.uniforms.skinResponse = {
+        value: new T.Vector3(floats.Qhiy ?? 1, floats.Qw8e ?? 1, colors.Qoc9?.[0] ?? 0),
+      };
+      if (eyeLayer) {
+        toon.defines.CATALOG_EYE = 1;
+        toon.uniforms.headUp = { value: new T.Vector3(0, 1, 0) };
+      }
+      if (eye && matcap) {
+        toon.defines.CATALOG_IRIS = 1;
+        toon.uniforms.irisDepth = { value: floats.Qffu ?? 0 };
+      }
+      // The cloth glow uses a separate height field. Its transform can
+      // intentionally be all zeroes, leaving just the view-dependent offset.
+      if (parallaxMap) {
+        toon.defines.CATALOG_PARALLAX = 1;
+        if (floats.Qy70 === 1) toon.defines.HEIGHT_MAPPED_NORMAL = 1;
+        if (extra.srgb?.includes('Q588')) toon.defines.HEIGHT_SRGB = 1;
+        toon.uniforms.heightMap = { value: parallaxMap };
+        toon.uniforms.heightST = {
+          value: new T.Vector4().fromArray(extra.st?.Q588 ?? [1, 1, 0, 0]),
+        };
+        toon.uniforms.heightTint = {
+          value: new T.Vector3().fromArray(
+            (colors.Qcjt ?? [0, 0, 0]).map(unityColorChannelToLinear),
+          ),
+        };
+        toon.uniforms.heightParams = {
+          value: new T.Vector3(
+            floats.Qffu ?? 0.5,
+            T.MathUtils.clamp(Math.round(floats.Qzbe ?? 3), 1, 20),
+            floats.Qena ?? 0,
+          ),
+        };
+      }
       toon.uniforms.efmiRimStrength.value = DEFAULT_SHADING_CONFIG.rimStrength;
       if (!toon.transparent && configureCharacterStencil(toon, hairPasses.has(material.map))) {
         toon.stencilFunc = T.EqualStencilFunc;
@@ -215,10 +301,12 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: 
         toon.uniforms.catalogWorldTexel = { value: 0 };
       }
       toon.onBeforeRender = (renderer, _scene, camera) => {
-        if (head && (hair || face)) {
+        if (head && (hair || face || eyeLayer)) {
           head.getWorldQuaternion(headRotation).multiply(inverseRestHead);
           const u = toon.uniforms;
-          if (face) {
+          if (eyeLayer) {
+            u.headUp.value.set(0, 1, 0).applyQuaternion(headRotation);
+          } else if (face) {
             u.faceForward.value.set(0, 0, 1).applyQuaternion(headRotation);
             u.faceRight.value.set(1, 0, 0).applyQuaternion(headRotation);
           } else {

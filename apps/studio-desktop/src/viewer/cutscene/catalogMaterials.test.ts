@@ -176,3 +176,122 @@ it('reads packed shading, normals and emission only when the surface enables it'
   expect(shader(1).uniforms.emissionMap.value).toBeNull();
   cleanup();
 });
+
+it('keeps separate highlight lobes, strand and shadow parameters for each hair material', async () => {
+  const { gltf, shader } = fixture(
+    surface('hair A', 'Qktu', {
+      textures: { Q4nk: 1, Qkij: 2 },
+      floats: {
+        Queh: 0.5,
+        Q7u8: 1.12,
+        Q6zv: 0.5,
+        Qp1t: 0.42,
+        Quo5: 1.85,
+        Qp5x: 2.32,
+        Qjyo: 0.3,
+        Qwtn: 0.75,
+        Qoi8: 0.254,
+        Qv90: 0.3,
+        Qck6: 1.66,
+        Q1hg: 1,
+        Q0cm: 0.7,
+      },
+      colors: { Qnsb: [1, 0, 0, 1] },
+    }),
+    surface('hair B', 'Qktu', {
+      textures: { Q4nk: 1 },
+      floats: { Queh: 0.6, Qy3e: 0, Qt59: 300, Qoi8: 0.517, Qv90: 0.5 },
+    }),
+  );
+  const cleanup = await prepareCatalogMaterials(gltf);
+  const a = shader(0).uniforms;
+  const b = shader(1).uniforms;
+  expect(a.hairAnisotropy.value.toArray()).toEqual([0.5, 0.42, 1.85, 2.32]);
+  expect(a.hairSecondary.value.toArray()).toEqual([1, 0, 0, 50]);
+  expect(a.hairDirectionX.value).toBe(-0.3);
+  expect(a.specBumpScale.value).toBe(0.7);
+  expect(a.hairLine.value.toArray()).toEqual([1, 0, 0.254, 0.3]);
+  expect(a.hairLineShape.value.toArray()).toEqual([0, 1.66]);
+  expect(a.matShadowSaturation.value).toBe(1.12);
+  expect(b.hairLine.value.toArray()).toEqual([0, 300, 0.517, 0.5]);
+  expect(b.matShadowBrightness.value).toBe(0.6);
+  expect(b.exposure.value).toBe(1);
+  cleanup();
+});
+
+it('preserves zero UV scale on cloth relief and skips disabled texture slots', async () => {
+  const { gltf, shader, maps, getDependency } = fixture(
+    surface('relief', 'Qpgh', {
+      textures: { Q588: 0, Q58x: 1 },
+      st: { Q588: [0, 0, 0, 0] },
+      srgb: ['Q588'],
+      floats: { Qiex: 1, Qhyr: 1, Qffu: 0.107, Qzbe: 1, Ql17: 1 },
+      colors: { Qcjt: [0.5, 0, 1, 1] },
+    }),
+    surface('plain', 'Qpgh', {
+      textures: { Q588: 2, Q4v8: 3, Qwcx: 4 },
+      floats: { Qiex: 0, Qiqc: 0, Q8vz: 1, Q5di: 1 },
+    }),
+    surface('band', 'Qpgh', {
+      textures: { Qy3l: 5, Qwcx: 6 },
+      floats: { Qqvq: 1, Q8vz: 1, Qqly: 1, Q5di: 1 },
+    }),
+  );
+  const cleanup = await prepareCatalogMaterials(gltf);
+  expect(getDependency.mock.calls.map(([, index]) => index).sort()).toEqual([0, 1, 5, 6]);
+  expect(shader(0).defines).toMatchObject({ CATALOG_PARALLAX: 1, HEIGHT_SRGB: 1 });
+  const u = shader(0).uniforms;
+  expect(u.heightMap.value).toBe(maps[0]);
+  expect(u.heightST.value.toArray()).toEqual([0, 0, 0, 0]);
+  expect(u.heightParams.value.toArray()).toEqual([0.107, 1, 0]);
+  expect(u.heightTint.value.x).toBeCloseTo(0.214, 3);
+  expect(u.specRampIridescence.value).toBe(1);
+  expect(shader(1).uniforms.heightMap).toBeUndefined();
+  expect(shader(2).defines.CATALOG_BAND_SPECULAR).toBe(1);
+  cleanup();
+});
+
+it('uses authored face, eye and outline parameters without forcing disabled passes', async () => {
+  const { gltf, shader, nodes, getDependency } = fixture(
+    surface('face', 'Qebg', {
+      textures: { Qmtx: 0, Q4v8: 1 },
+      floats: { Qhiy: 1, Qw8e: 0.7, Qs6f: 0.5, Q2m7: 0.28, Qtl8: 2, Q83f: 0.236 },
+      colors: { Qoc9: [0.04, 0, 0, 1] },
+    }),
+    surface('iris', 'Qxkp', { textures: { Qaai: 2 }, floats: { Qmnj: 1, Qffu: 0.03 } }),
+    surface('iris', 'Qxkp', { textures: { Qaai: 3 }, floats: { Qmnj: 0 } }),
+    surface('skin', 'Qebg', { textures: { Qmtx: 4 }, floats: { Qamu: 0, Qfcj: 0 } }),
+  );
+  for (const node of nodes)
+    node.geometry.setAttribute('_outline_normal', new T.Float32BufferAttribute([0, 0, 1], 3));
+  const cleanup = await prepareCatalogMaterials(gltf);
+  expect(getDependency).toHaveBeenCalledTimes(3);
+  expect(shader(0).uniforms.skinResponse.value.toArray()).toEqual([1, 0.7, 0.04]);
+  const hull = nodes[0].children[0] as T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  expect(hull.material.uniforms.outlineWidth.value).toBe(0.5);
+  expect(hull.material.uniforms.outlineBrightness.value).toBe(0.28);
+  expect(hull.material.uniforms.outlineSaturation.value).toBe(2);
+  expect(hull.material.uniforms.outlineDepth.value).toBeCloseTo(0.0236);
+  expect(shader(1).uniforms.irisDepth.value).toBe(0.03);
+  expect(shader(2).defines.CATALOG_IRIS).toBeUndefined();
+  expect(shader(3).userData.role).toBe('skin');
+  expect(nodes[3].children).toHaveLength(0);
+  cleanup();
+});
+
+it('honors the authored blend factors even if glTF marks the outer cloth opaque', async () => {
+  const floats = { Qfu4: 1, Qaok: 1, Q5q2: 10, Qena: 1, Qero: 1 };
+  const { gltf, shader, nodes } = fixture(
+    surface('outer', 'Qpgh', { textures: {}, floats }),
+    surface('under', 'Qpgh', { textures: {}, floats: { ...floats, Qfu4: 0 } }),
+  );
+  const cleanup = await prepareCatalogMaterials(gltf);
+  expect(shader(0).transparent).toBe(true);
+  expect(shader(0).premultipliedAlpha).toBe(true);
+  expect(shader(0).depthWrite).toBe(true);
+  expect(shader(0).defines.CATALOG_PREMULTIPLY).toBe(1);
+  expect(nodes[0].castShadow).toBe(false);
+  expect(shader(1).transparent).toBe(false);
+  expect(nodes[1].castShadow).toBe(true);
+  cleanup();
+});

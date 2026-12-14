@@ -189,3 +189,28 @@ describe('cutscene playback', () => {
     second.dispose();
   });
 });
+
+it('advances shader time across motion loops but holds it on pause, seek and clip end', async () => {
+  const { ctl, step } = create();
+  await ctl.load(
+    async () => model(),
+    async () => motion(),
+  );
+  const actor = ctl.slots.get(2)!.active!.root;
+  expect(actor.userData.effectTime).toBe(0);
+  ctl.toggle();
+  step(2.5);
+  expect(actor.children[0].position.x).toBeCloseTo(0.5);
+  expect(actor.userData.effectTime).toBe(2.5);
+  ctl.toggle();
+  ctl.seek(5.75);
+  step(1);
+  expect(actor.userData.effectTime).toBe(2.5);
+  ctl.toggle();
+  step(1);
+  expect(actor.userData.effectTime).toBe(2.75);
+  ctl.toggle();
+  step(0.25);
+  expect(actor.userData.effectTime).toBe(3);
+  ctl.dispose();
+});

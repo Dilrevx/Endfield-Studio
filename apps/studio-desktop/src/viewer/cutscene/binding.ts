@@ -55,6 +55,7 @@ export class Binding {
     private release?: () => void,
   ) {
     this.mixer = new T.AnimationMixer(root);
+    root.userData.effectTime = 0;
     root.traverse((obj) => {
       if (obj.name) this.names.add(obj.name);
       if (!(obj instanceof T.Mesh) || obj.material.userData?.isOutline) return;
@@ -86,6 +87,12 @@ export class Binding {
       );
     }
     return this.adapted.get(source);
+  }
+
+  // UV scrolling follows elapsed playback. Seeking or wrapping a skeletal
+  // clip must not rewind the material's phase.
+  advanceEffects(seconds: number) {
+    this.root.userData.effectTime += seconds;
   }
 
   sample(
@@ -131,7 +138,6 @@ export class Binding {
       this.current.time = T.MathUtils.euclideanModulo(local, source.duration || 1);
       this.mixer.update(0);
     }
-    this.root.userData.effectTime = time;
     this.lastEmotion = emotion.toLowerCase();
     for (const m of this.morphs.get(this.lastEmotion) ?? []) {
       m.rest = m.values[m.index];

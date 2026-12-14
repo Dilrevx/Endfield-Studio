@@ -238,7 +238,10 @@ function ModelView({ entry }: { entry: CatalogCharacter }) {
         setPlaying(true);
         let delta = 0;
         host.frame = (dt) => {
-          if (state.playing) state.time = (state.time + dt) % (clip.duration || 1);
+          if (state.playing) {
+            state.time = (state.time + dt) % (clip.duration || 1);
+            model.advanceEffects(dt);
+          }
           model.sample(state.time, clips, actor, undefined, '', 0);
           delta += dt;
           if (delta > 0.08) {

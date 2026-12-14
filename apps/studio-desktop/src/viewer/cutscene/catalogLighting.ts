@@ -9,7 +9,7 @@ import {
   updateEffToonFrame,
 } from '../effToonMaterial';
 
-export const defaultCatalogLight = { shadows: true, ambient: 0.8, yaw: 0, rim: false };
+export const defaultCatalogLight = { shadows: true, ambient: 1, yaw: 0, rim: false };
 
 /** A single light casts the shadow map. All actors sample the same direction,
  * even when a scene combines actors with different portrait lighting presets. */
@@ -89,6 +89,8 @@ export function configureCatalogMesh(mesh: T.Mesh, rig?: CatalogLighting) {
   if (!mesh.castShadow || !normals || Array.isArray(mesh.material)) return;
   // Reuse the exported smoothed normals and the original, animated skeleton.
   const data = mesh.material.userData;
+  const settings = data.catalogOutline;
+  if (settings?.enabled === false) return;
   mesh.geometry.setAttribute('aOutlineNormal', normals);
   const outline = createEffOutlineMaterial({
     diffuse: data.diffuse,
@@ -97,9 +99,16 @@ export function configureCatalogMesh(mesh: T.Mesh, rig?: CatalogLighting) {
     role: data.role,
     alphaCutoff: data.alphaCutoff,
     lighting: data.lighting,
-    width: DEFAULT_SHADING_CONFIG.outlineWidth,
-    brightness: DEFAULT_SHADING_CONFIG.outlineBrightness,
+    width: settings?.width,
+    brightness: settings?.brightness,
+    saturation: settings?.saturation,
   });
+  if (settings && mesh.material instanceof T.ShaderMaterial) {
+    outline.defines.CATALOG_OUTLINE = 1;
+    outline.uniforms.outlineDepth = { value: 0.1 * (settings.depth ?? 0) };
+    outline.uniforms.efmiShadowBrightness.value = mesh.material.uniforms.matShadowBrightness.value;
+    outline.uniforms.efmiLightArea.value = mesh.material.uniforms.efmiLightArea.value;
+  }
   if (data.role === 'hair' && mesh.material.stencilFunc === T.EqualStencilFunc) {
     outline.depthFunc = T.LessDepth;
     outline.stencilWrite = true;
