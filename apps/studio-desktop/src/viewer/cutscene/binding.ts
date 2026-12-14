@@ -26,10 +26,10 @@ export async function readMotion(file: string) {
 
 export async function readModel(actor: Pick<Actor, 'model' | 'character'>) {
   const gltf = await loadStudioGltf('models', actor.model);
-  const releaseMasks = await prepareCatalogMaterials(gltf);
+  const releaseMaterials = await prepareCatalogMaterials(gltf, actor.character);
   return new Binding(gltf.scene, actor.character, undefined, () => {
     disposeTree(gltf.scene);
-    releaseMasks();
+    releaseMaterials();
   });
 }
 
@@ -130,6 +130,7 @@ export class Binding {
       this.current.time = T.MathUtils.euclideanModulo(local, source.duration || 1);
       this.mixer.update(0);
     }
+    this.root.userData.effectTime = time;
     this.lastEmotion = emotion.toLowerCase();
     for (const m of this.morphs.get(this.lastEmotion) ?? []) {
       m.rest = m.values[m.index];

@@ -90,11 +90,11 @@ const fragmentShader = /* glsl */ `
     void main() {
         vec2 d = vec2(0.0);
         #ifdef HAS_DISTORTION
-            vec4 n = texture2D(distortionMap, layerUv(3));
+            vec4 noiseSample = sampleLayer(distortionMap, layerUv(3), decodeSrgb.w);
             #ifdef DISTORTION_NORMAL
-                d = (vec2(n.r * n.a, n.g) * 2.0 - 1.0) * distortionGain.x;
+                d = (vec2(noiseSample.r * noiseSample.a, noiseSample.g) * 2.0 - 1.0) * distortionGain.x;
             #else
-                d = n.r * distortionGain;
+                d = noiseSample.r * distortionGain;
             #endif
         #endif
         vec4 base = sampleLayer(mainMap, layerUv(0) + d * distortionWeight.x, decodeSrgb.x);

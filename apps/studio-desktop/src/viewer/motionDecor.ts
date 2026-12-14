@@ -12,6 +12,8 @@ import {
   type EffShadingConfig,
   updateEffToonFrame,
 } from './effToonMaterial';
+import { catalogWebp } from './catalogWebp';
+import { catalogEffectProperties } from './catalogEffect';
 import { createMeshEffectMaterial } from './meshEffectMaterial';
 import { particleMaterial } from './particleMaterial';
 
@@ -35,7 +37,9 @@ export async function loadStudioGltf(kind: string, file: string) {
   const manager = new THREE.LoadingManager().setURLModifier(
     (request) => urls.get(new URL(request, url).href) ?? request,
   );
-  return new GLTFLoader(manager).loadAsync(url);
+  const loader = new GLTFLoader(manager);
+  if (kind === 'models') loader.register(catalogWebp);
+  return loader.loadAsync(url);
 }
 
 type Keys = number[][];
@@ -511,7 +515,6 @@ export class MotionDecor {
                 return;
               }
               const f = extra.floats, c = extra.colors, source = extra.Qq9m;
-              const mainSt = source.st.Qxgo ?? [1, 1, 0, 0], maskSt = source.st.Qwge ?? [1, 1, 0, 0];
               const layers = [map, mask].map((texture, i) => {
                 this.textures.add(texture);
                 const copy = texture.clone();
@@ -520,23 +523,7 @@ export class MotionDecor {
                 this.textures.add(copy);
                 return { texture: copy, srgb: source.textures[i === 0 ? 'Qxgo' : 'Qwge'].srgb };
               });
-              const colorPass = createMeshEffectMaterial({
-                floats: {
-                  _UseMask: 1, _UseMainTexAsAlpha: f.Qn6n, _UseMaskTexAsAlpha: f.Qrzb,
-                  _MaskScreenSpace: source.keywords.includes('Q4ex') && c.Qjap?.[3] === 1 && f.Qhvg > .5 ? 1 : 0,
-                  _MaskWorldY: f.Q56w, _MaskDepthScale: f.Q76j, _MaskViewSpace: f.Qxsg,
-                  _UseFresnel: Number(source.keywords.includes('Qgw2')), _FresnelBias: f.Qqgf,
-                  _FresnelPower: f.Q1pp, _FresnelFlip: f.Q371, _FresnelAffectOpacity: f.Q2lh,
-                  _TintColorAlpha: f.Q3d1, _TintColorIntensity: f.Qxtu, _CullMode: f.Qmbv,
-                  _BlendMode: f.Qvm7, _ZWrite: f.Qero, _VertCameraOffset: f.Qfex,
-                },
-                colors: {
-                  _TintColor: c.Q431, _FresnelColor: c.Q3ya, _MainTexUVSpeed: c.Qcna,
-                  _MainTexUVRotateMat: c.Qvvb, _MaskTexUVSpeed: c.Qvfi, _MaskTexUVRotateMat: c.Q4kw
-                },
-                scales: { _MainTex: mainSt.slice(0, 2), _MaskTex: maskSt.slice(0, 2) },
-                offsets: { _MainTex: mainSt.slice(2), _MaskTex: maskSt.slice(2) },
-              }, layers, true);
+              const colorPass = createMeshEffectMaterial(catalogEffectProperties(source, f, c), layers, true);
               if (Array.isArray(object.material)) {
                 object.material[materials.indexOf(material)] = colorPass;
               } else {

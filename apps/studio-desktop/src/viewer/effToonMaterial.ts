@@ -1188,6 +1188,39 @@ export const STENCIL_EYE = 16;
 export const STENCIL_ACTOR = 32;
 export const STENCIL_ALL = STENCIL_UNDER_BROW | STENCIL_HAIR | STENCIL_CHAR | STENCIL_EYE | STENCIL_ACTOR;
 
+/** Write character, iris and hair coverage for the later transparent passes.
+ * Returns whether the base hair should leave eye pixels to the translucent pass. */
+export function configureCharacterStencil(material: THREE.Material, hasHairtPass: boolean) {
+  const role = material.userData?.role;
+  const baseRef = STENCIL_ACTOR | STENCIL_CHAR;
+  let stencilRef = baseRef;
+  let writeMask = STENCIL_ALL;
+  if (role === 'eye' || role === 'brow') {
+    stencilRef = Number(material.userData?.preZStencilRef ?? (baseRef | STENCIL_EYE));
+  } else if (role === 'hair') {
+    stencilRef = baseRef | STENCIL_HAIR | (material.userData?.drawUnderBrow ? STENCIL_UNDER_BROW : 0);
+    writeMask = STENCIL_ALL & ~STENCIL_EYE;
+  } else if (role === 'cloth' || role === 'fur') {
+    stencilRef = Number(material.userData?.preZStencilRef ?? baseRef);
+  }
+  material.stencilWrite = true;
+  material.stencilFunc = THREE.AlwaysStencilFunc;
+  material.stencilFuncMask = 0xff;
+  material.stencilRef = stencilRef;
+  material.stencilWriteMask = writeMask;
+  material.stencilFail = THREE.KeepStencilOp;
+  material.stencilZFail = THREE.KeepStencilOp;
+  material.stencilZPass = THREE.ReplaceStencilOp;
+
+  const explicitHairRef = material.userData?.hairStencilRef as number | undefined;
+  const isEyeClearHair =
+    role === 'hair' &&
+    hasHairtPass &&
+    material.userData?.drawUnderBrow !== false &&
+    (explicitHairRef !== undefined ? (explicitHairRef & STENCIL_EYE) === 0 : true);
+  return isEyeClearHair;
+}
+
 /**
  * Lightweight multiplicative eye/hair shadow overlay pass (official `_UseGrayAsAlpha=1` mats).
  * Stencil-masked to match Endfield/Warfarin (`_ShadowOverIris` ref, `_DisableDrawUnderHair` mask).

@@ -24,12 +24,9 @@ import {
   createEffOutlineMaterial,
   DEFAULT_SHADING_CONFIG,
   measureEfmiFaceAxes,
-  STENCIL_ACTOR,
-  STENCIL_ALL,
+  configureCharacterStencil,
   STENCIL_CHAR,
   STENCIL_EYE,
-  STENCIL_HAIR,
-  STENCIL_UNDER_BROW,
   updateEffToonFrame,
   type EffLighting,
   type EffShadingConfig,
@@ -1678,33 +1675,7 @@ export function EffScene({
         if (material.transparent || material.userData?.isOverlay) {
           continue;
         }
-        const role = material.userData?.role;
-        const baseRef = STENCIL_ACTOR | STENCIL_CHAR;
-        let stencilRef = baseRef;
-        let writeMask = STENCIL_ALL;
-        if (role === 'eye' || role === 'brow') {
-          stencilRef = Number(material.userData?.preZStencilRef ?? (baseRef | STENCIL_EYE));
-        } else if (role === 'hair') {
-          stencilRef = baseRef | STENCIL_HAIR | (material.userData?.drawUnderBrow ? STENCIL_UNDER_BROW : 0);
-          writeMask = STENCIL_ALL & ~STENCIL_EYE;
-        } else if (role === 'cloth' || role === 'fur') {
-          stencilRef = Number(material.userData?.preZStencilRef ?? baseRef);
-        }
-        material.stencilWrite = true;
-        material.stencilFunc = THREE.AlwaysStencilFunc;
-        material.stencilFuncMask = 0xff;
-        material.stencilRef = stencilRef;
-        material.stencilWriteMask = writeMask;
-        material.stencilFail = THREE.KeepStencilOp;
-        material.stencilZFail = THREE.KeepStencilOp;
-        material.stencilZPass = THREE.ReplaceStencilOp;
-
-        const explicitHairRef = material.userData?.hairStencilRef as number | undefined;
-        const isEyeClearHair =
-          role === 'hair' &&
-          hasHairtPass &&
-          material.userData?.drawUnderBrow !== false &&
-          (explicitHairRef !== undefined ? (explicitHairRef & STENCIL_EYE) === 0 : true);
+        const isEyeClearHair = configureCharacterStencil(material, hasHairtPass);
         if (isEyeClearHair) {
           st.eyeClearHairMats.add(material);
         }
