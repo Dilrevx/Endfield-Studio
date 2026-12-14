@@ -4,6 +4,8 @@
 
 ## 第一次打开
 
+日常使用请从「应用程序」打开同一份 `Endfield-Studio.app`，也可以将它固定到 Dock。窗口最小化或按 ⌘H 隐藏后，再次打开会回到原窗口。不同目录下的开发版本可以分别运行。切换版本前请先按 ⌘Q 退出，以免同时写入同一份用户数据。
+
 Mac 版启动时检测本地服务、创建素材目录并扫描已有文件。首次进入「本地舞台」时，直接选「打开角色」「打开剧情」或「选择模型包」。也可以把 GLB 或解压后的模型包文件夹拖到舞台上。机械信使只在选择「试玩内置演示」时出现。
 
 「设置 → 本地预览」可重新检查 WebGL 2、Python 后端和素材目录读写权限，也可以在访达中打开素材目录。默认路径为 `~/Library/Application Support/Endfield-Studio/data/inputs/stage`。把单文件 GLB 或直接包含 `mod.ini` 的子目录放在这里，回到舞台后点左下角的刷新按钮即可。选择文件时也可以使用任意其他本地目录。
@@ -81,12 +83,15 @@ uv venv --python 3.13 .venv
 source .venv/bin/activate
 uv pip install -r requirements.txt
 bash packaging/build_macos.sh
+bash packaging/install_macos.sh
 node apps/studio-desktop/scripts/export-orrery.mjs release/Orrery.glb
 ```
 
 构建脚本将 Python 后端放在 `Contents/MacOS`，把静态资源放在 `Contents/Resources`，进行本机临时签名，校验签名并调用打包后的 `app.info` 和 `chars.list`。构建产物为 `apps/studio-desktop/src-tauri/target/release/bundle/macos/Endfield-Studio.app` 和 `release/Endfield-Studio-arm64.zip`。签名供本地测试使用，未做 Apple 公证。默认数据目录为 `~/Library/Application Support/Endfield-Studio/data`，显式数据目录设置优先。
 
 开发时执行 `pnpm --dir apps/studio-desktop run tauri dev`。仅运行 Vite 时可访问 `/stage` 验证内置舞台和 GLB，模型包目录需要桌面后端。在仓库根目录运行 `pnpm --dir apps/studio-desktop test src/viewer/stage` 可验证时钟、轨道采样、镜头接管与场景切换。
+
+安装步骤可选。安装脚本校验应用标识和签名，默认更新 `/Applications/Endfield-Studio.app`。只为当前用户安装时可运行 `bash packaging/install_macos.sh "$HOME/Applications"`。若目标应用仍在运行，先退出再重试。旧版会在替换前备份到 `release/archive/`，可解压恢复。升级不会改动用户素材目录。
 
 ## 扩展方式
 
