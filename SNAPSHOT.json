@@ -25,8 +25,8 @@
   ],
   "trees": {
     "data/work/warfarin-cache": {
-      "files": 200,
-      "bytes": 160636768
+      "files": 280,
+      "bytes": 227631252
     },
     "Endfield-Studio/work/scene-check/work/warfarin-cache": {
       "files": 19,
@@ -40,5 +40,11 @@
       "files": 815,
       "bytes": 24258932
     }
+  },
+  "cache_supplement": {
+    "manifest": "WHITELIST.json",
+    "base_commit": "adbc9d66a1e2e1c3fe8d3e84d275a383e647360e",
+    "added_files": 80,
+    "added_bytes": 66994484
   }
 }
