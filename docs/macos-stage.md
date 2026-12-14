@@ -4,6 +4,8 @@
 
 ## 第一次打开
 
+Mac 打包版会复用正在运行的 Studio。最小化或按 ⌘H 隐藏后，点击 Dock 图标或再次打开应用即可回到原窗口，当前页面、场景和播放状态都会保留。带有单实例支持的不同副本也会唤起同一个窗口。要切换到另一个版本，先按 ⌘Q 退出原版本，再打开目标应用。
+
 Mac 版启动时检测本地服务、创建素材目录并扫描已有文件。首次进入「本地舞台」时，直接选「打开角色」「打开剧情」或「选择模型包」。也可以把 GLB 或解压后的模型包文件夹拖到舞台上。机械信使只在选择「试玩内置演示」时出现。
 
 「设置 → 本地预览」可重新检查 WebGL 2、Python 后端和素材目录读写权限，也可以在访达中打开素材目录。默认路径为 `~/Library/Application Support/Endfield-Studio/data/inputs/stage`。把单文件 GLB 或直接包含 `mod.ini` 的子目录放在这里，回到舞台后点左下角的刷新按钮即可。选择文件时也可以使用任意其他本地目录。
@@ -87,6 +89,8 @@ node apps/studio-desktop/scripts/export-orrery.mjs release/Orrery.glb
 构建脚本将 Python 后端放在 `Contents/MacOS`，把静态资源放在 `Contents/Resources`，进行本机临时签名，校验签名并调用打包后的 `app.info` 和 `chars.list`。构建产物为 `apps/studio-desktop/src-tauri/target/release/bundle/macos/Endfield-Studio.app` 和 `release/Endfield-Studio-arm64.zip`。签名供本地测试使用，未做 Apple 公证。默认数据目录为 `~/Library/Application Support/Endfield-Studio/data`，显式数据目录设置优先。
 
 开发时执行 `pnpm --dir apps/studio-desktop run tauri dev`。仅运行 Vite 时可访问 `/stage` 验证内置舞台和 GLB，模型包目录需要桌面后端。在仓库根目录运行 `pnpm --dir apps/studio-desktop test src/viewer/stage` 可验证时钟、轨道采样、镜头接管与场景切换。
+
+验证窗口复用时，用打包后的应用打开「本地舞台」，暂停到非零进度。分别最小化和隐藏窗口后，从 Dock、原路径和另一个目录中的应用副本重新打开。应回到同一窗口且进度不变，活动监视器中的 `studio-desktop` 进程号应保持不变。退出后再启动应能正常创建新进程。`tauri dev` 独立运行，不能代替打包版做这项检查。
 
 ## 扩展方式
 
