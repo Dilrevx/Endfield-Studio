@@ -1,0 +1,316 @@
+.cs-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--studio-text);
+  background: var(--studio-bg);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-page :is(header, footer, .cs-row) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cs-page :is(header, footer) {
+  background: var(--studio-card-bg);
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--studio-border);
+}
+.cs-page header strong {
+  margin-right: 10px;
+}
+.cs-page footer {
+  border-top: 1px solid var(--studio-border);
+}
+.cs-page button,
+.cs-page select {
+  min-height: 32px;
+  border: 1px solid var(--studio-border-strong);
+  border-radius: 7px;
+  background: var(--studio-card-bg);
+  color: inherit;
+  padding: 5px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.cs-page button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cs-page button:hover:not(:disabled) {
+  background: var(--studio-card-hover);
+}
+.cs-page button:disabled {
+  cursor: default;
+  opacity: 0.46;
+}
+.cs-page button[aria-pressed='true'] {
+  background: rgba(37, 99, 235, .16);
+  border-color: var(--studio-accent);
+}
+.cs-page button.cs-primary {
+  background: var(--studio-accent);
+  border-color: transparent;
+  color: var(--studio-accent-ink, white);
+}
+.cs-page button.cs-primary:hover:not(:disabled) {
+  background: var(--studio-accent);
+  filter: brightness(1.1);
+}
+.cs-page :is(progress, input) {
+  accent-color: var(--studio-accent);
+}
+.cs-grow,
+.cs-work,
+.cs-empty,
+.cs-screen {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.cs-page :is(p, small) {
+  color: var(--studio-text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.cs-empty {
+  display: grid;
+  place-items: center;
+  overflow: auto;
+}
+.cs-empty > div {
+  max-width: min(420px, 72vw);
+  background: var(--studio-card-bg);
+  border: 1px solid var(--studio-border);
+  border-radius: 14px;
+  padding: 28px 32px;
+  overflow-wrap: anywhere;
+}
+.cs-empty h2 {
+  margin: 6px 0 16px;
+  font-size: 22px;
+}
+.cs-empty p {
+  margin: 6px 0;
+  font-size: 14px;
+}
+.cs-empty button {
+  margin-top: 18px;
+  padding: 9px 18px;
+}
+.cs-work {
+  display: flex;
+}
+.cs-screen {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 48%, #535861, #242731);
+}
+.cs-page aside {
+  width: clamp(222px, 21%, 310px);
+  overflow: auto;
+  background: var(--studio-card-bg);
+  padding: 18px;
+  border-left: 1px solid var(--studio-border);
+  overflow-wrap: anywhere;
+}
+.cs-page aside > * {
+  margin-bottom: 12px;
+}
+.cs-page aside :is(small, select) {
+  display: block;
+  max-width: 100%;
+}
+.cs-page aside hr {
+  border: none;
+  border-top: 1px solid var(--studio-border);
+}
+.cs-page .cs-role {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px;
+  gap: 12px;
+  text-transform: capitalize;
+}
+.cs-role span {
+  font-size: 11px;
+  color: var(--studio-text-muted);
+}
+.cs-row {
+  flex-wrap: wrap;
+}
+.cs-page :is(details, [role='alert']) {
+  color: var(--wf-danger, #cf624b);
+}
+.cs-load,
+.cs-caption {
+  color: white;
+  position: absolute;
+  left: 10%;
+  width: 80%;
+  bottom: 8%;
+  text-align: center;
+  pointer-events: none;
+  font-size: clamp(15px, 1.45vw, 22px);
+  text-shadow:
+    0 1px 5px #000,
+    0 1px 3px #000;
+}
+.cs-load {
+  bottom: 48%;
+  font-size: 14px;
+}
+.cs-load progress {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  margin: 10px auto;
+}
+.cs-caption strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.86em;
+}
+@media (max-width: 860px) {
+  .cs-page footer {
+    flex-wrap: wrap;
+  }
+  .cs-page footer input {
+    min-width: 90px;
+  }
+  .cs-page aside {
+    padding: 12px;
+  }
+}
+.cs-page details.cs-light {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  max-height: calc(100% - 32px);
+  max-width: calc(100% - 32px);
+  overflow: auto;
+  z-index: 1;
+  color: var(--studio-text);
+  background: var(--studio-card-bg);
+  border: 1px solid var(--studio-border-strong);
+  border-radius: 7px;
+}
+.cs-light summary {
+  cursor: pointer;
+  line-height: 30px;
+  padding: 0 11px;
+  user-select: none;
+}
+.cs-light > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 8px;
+  padding: 10px 14px 14px;
+  width: 210px;
+}
+.cs-light label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cs-light label:has(output), .cs-light button {
+  grid-column: 1 / -1;
+}
+.cs-light output {
+  margin-left: auto;
+}
+.cs-light input[type='range'] {
+  cursor: pointer;
+  width: 100%;
+  margin: 0;
+}
+
+.cs-page details.cs-environment {
+  left: 16px;
+  top: 56px;
+  max-height: calc(100% - 68px);
+}
+.cs-page .cs-environment button {
+  grid-column: auto;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cs-page .cs-environment .cs-wide {
+  grid-column: 1 / -1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.cs-environment[open], .cs-light[open] {
+  z-index: 3;
+}
+.cs-light[open] ~ .cs-environment {
+  visibility: hidden;
+}
+
+.cs-page details.cs-face {
+  top: 96px;
+  max-height: calc(100% - 108px);
+}
+.cs-light[open] ~ .cs-face {
+  visibility: hidden;
+}
+.cs-face summary[data-active=true]::after {
+  content: '';
+  margin-left: 7px;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--studio-accent);
+  border-radius: 50%;
+}
+.cs-page .cs-face > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 246px;
+  font-size: 12px;
+}
+.cs-page .cs-face :is(button, select) {
+  font-size: 12px;
+  padding: 5px 7px;
+  min-width: 0;
+}
+.cs-face .cf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cs-face .cf-quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.cs-face .cf-quick button {
+  grid-column: auto;
+  justify-content: center;
+}
+.cs-page .cs-face .cf-pad {
+  touch-action: none;
+  position: relative;
+  cursor: crosshair;
+  min-height: 90px;
+  background:
+    linear-gradient(var(--studio-border),var(--studio-border)) center/1px 100% no-repeat,
+    linear-gradient(var(--studio-border),var(--studio-border)) center/100% 1px no-repeat,
+    radial-gradient(ellipse at center, var(--studio-accent-soft), transparent 80%);
+}
+.cf-pad span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  background: var(--studio-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--studio-accent-soft);
+  pointer-events: none;
+}

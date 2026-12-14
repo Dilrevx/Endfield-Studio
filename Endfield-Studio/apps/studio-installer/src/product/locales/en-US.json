@@ -1,0 +1,193 @@
+{
+  "app": {
+    "name": "Endfield Studio",
+    "installer": "Installer",
+    "version": "Version {{version}}"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "close": "Close",
+    "toggleTheme": "Toggle light / dark theme"
+  },
+  "steps": {
+    "language": "Appearance",
+    "options": "Setup",
+    "install": "Install",
+    "modules": "Components",
+    "finish": "Finish",
+    "progress": "Install",
+    "uninstall": "Uninstall"
+  },
+  "common": {
+    "back": "Back",
+    "next": "Next",
+    "install": "Install",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "browse": "Browse",
+    "finish": "Finish",
+    "launch": "Finish & Launch",
+    "close": "Close",
+    "automatic": "Automatic",
+    "gameRequired": "Game dir",
+    "interactive": "Interactive",
+    "selected": "Selected",
+    "notSelected": "Not selected"
+  },
+  "language": {
+    "title": "Language & Appearance",
+    "lede": "Live preview applied to Studio's first-launch settings; change anytime inside the app.",
+    "langLabel": "Language",
+    "zh": "简体中文",
+    "en": "English",
+    "recommended": "Default",
+    "themeLabel": "Color Mode",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "presetLabel": "Theme Preset",
+    "presets": {
+      "obsidian": "Default Gold",
+      "tactical": "Signal Yellow",
+      "alpine": "Teal Slate",
+      "astral": "Rose Ink",
+      "cobalt": "Cobalt Blue",
+      "wasteland": "Amber",
+      "emerald": "Emerald",
+      "mono": "Monochrome"
+    },
+    "radiusLabel": "Corners",
+    "radiusSoft": "Soft",
+    "radiusCrisp": "Crisp",
+    "radiusSharp": "Sharp",
+    "densityLabel": "Density",
+    "densityComfortable": "Comfortable",
+    "densityCompact": "Compact",
+    "wallpaperLabel": "Backdrop",
+    "wallpapers": {
+      "none": "None",
+      "aurora": "Cyan Blue",
+      "amber": "Warm Gold",
+      "nebula": "Rose Violet"
+    },
+    "triStripLabel": "Top Accent Strip",
+    "footerHint": "In-place upgrades preserve all user data"
+  },
+  "options": {
+    "title": "Location & Pre-configuration",
+    "installPath": "Install folder",
+    "dataPath": "User data folder",
+    "dataPathHelp": "Stores toolchains, caches, exports, and settings.",
+    "resetDefault": "Reset default",
+    "shortcutsGroup": "Shortcuts & Migration",
+    "studioPrefsGroup": "Studio Preferences",
+    "migrateOldData": "Auto-migrate legacy data",
+    "desktopShortcut": "Create desktop shortcut",
+    "startMenu": "Add to Start Menu",
+    "autoStart": "Launch at startup",
+    "allowDownload": "Auto-download missing tools",
+    "libraryView": "Default library view",
+    "view_grid": "Grid",
+    "view_list": "List",
+    "maxTexSize": "Convert texture cap",
+    "texOriginal": "Original",
+    "extraEcosystems": "Extra ecosystems",
+    "legacyDetected": "Legacy data detected at {{path}}; will merge automatically.",
+    "disk": "Disk space",
+    "available": "{{value}} free",
+    "required": "~{{value}} needed",
+    "sufficient": "Enough space",
+    "insufficient": "Low space",
+    "existingShort": "Upgrading {{version}} (data preserved)",
+    "invalid": "Install folder is not usable",
+    "checking": "Checking path…",
+    "errors": {
+      "not_absolute": "Enter an absolute path.",
+      "filesystem_root": "A filesystem root cannot be the install folder.",
+      "path_not_directory": "The target exists and is not a folder.",
+      "directory_must_be_empty_or_endfield": "Target folder is not empty and is not an Endfield Studio installation.",
+      "directory_not_writable": "The install folder is not writable.",
+      "parent_not_writable": "The parent folder is not writable.",
+      "inspect_directory_failed": "Unable to inspect the install folder."
+    }
+  },
+  "progress": {
+    "title": "Installing Endfield Studio",
+    "wait": "Writing program files, shortcuts, and startup settings.",
+    "errorTitle": "Installation failed",
+    "errorCopy": "Program files were rolled back. Fix the issue and retry.",
+    "stages": {
+      "prepare": "Prepare",
+      "extract": "Extract",
+      "registry": "Register",
+      "shortcuts": "Shortcuts",
+      "config": "Configure"
+    }
+  },
+  "modules": {
+    "title": "Optional Dependencies",
+    "lede": "Core app is ready. Install missing toolchains now or skip and manage them later in Settings.",
+    "badgeCore": "Core",
+    "badgeExperimental": "Experimental",
+    "eff": {
+      "name": "EFF workflow",
+      "summary": "Blender export pipeline, material/skeleton tooling, and in-game runtime."
+    },
+    "efmi": {
+      "name": "EFMI / XXMI workflow",
+      "summary": "Launcher ecosystem needed to import and convert EFMI/XXMI mods."
+    },
+    "bem": {
+      "name": "BEM workflow",
+      "summary": "BEM asset conversion and management tools for Better Endfield Next."
+    },
+    "deps": {
+      "blender": "Blender 5.2",
+      "addon": "EFF_Blender",
+      "animestudio": "AnimeStudio",
+      "sharedTools": "Shared Tools",
+      "runtime": "EFF Runtime",
+      "switcher": "Mod Switcher",
+      "assetIndex": "Asset Index",
+      "xxmi": "XXMI Launcher",
+      "bemTools": "BEM-Tools",
+      "beRuntime": "Better Endfield Next"
+    },
+    "gameDir": "Game folder (optional, auto-detected when empty)",
+    "gameDirPlaceholder": "Folder containing Endfield.exe",
+    "installGameRuntime": "Install game plugin",
+    "coreInstalled": "Core installed",
+    "skip": "Skip for now",
+    "installing": "Installing dependencies…",
+    "detecting": "Detecting…",
+    "reprobe": "Re-detect",
+    "ready": "Ready",
+    "missing": "Missing",
+    "needsGame": "Needs dir",
+    "nothingMissing": "All dependencies for the selected modules are already ready.",
+    "installMissing": "Install missing ({{count}})"
+  },
+  "finish": {
+    "title": "Installation Complete",
+    "lede": "Endfield Studio is ready to use.",
+    "depSummary": "Dependencies",
+    "actionsRun": "{{count}} installed",
+    "noDependencyActions": "Skipped",
+    "warnings": "{{count}} need follow-up",
+    "warningsHelp": "These do not block launching Studio; retry anytime in Settings.",
+    "launchNow": "Launch Endfield Studio now",
+    "readySkipped": "{{count}} already ready"
+  },
+  "uninstall": {
+    "title": "Uninstall Endfield Studio",
+    "lede": "Removes program files, shortcuts, and uninstall registration.",
+    "path": "Install location",
+    "deleteData": "Also delete user data",
+    "deleteDataHelp": "Removes settings, caches, logs, and downloaded tools; game folders are untouched.",
+    "confirm": "Uninstall",
+    "running": "Uninstalling…",
+    "done": "Uninstall Complete",
+    "error": "Uninstall failed",
+    "danger": "Deleting user data cannot be undone."
+  }
+}

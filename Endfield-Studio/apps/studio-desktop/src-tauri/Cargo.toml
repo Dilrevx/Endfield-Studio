@@ -1,0 +1,22 @@
+[package]
+name = "studio-desktop"
+version = "1.1.0"
+description = "Endfield Studio desktop shell"
+edition = "2021"
+rust-version = "1.77"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+image_dds = { version = "0.7.2", default-features = false, features = ["ddsfile", "image"] }
+ddsfile = "0.5.1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+tauri-plugin-dialog = "2.9"
+
+[features]
+# This feature is required for tests/builds that do not use the production config.
+custom-protocol = ["tauri/custom-protocol"]

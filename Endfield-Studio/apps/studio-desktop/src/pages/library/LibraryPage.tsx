@@ -1,0 +1,548 @@
+/**
+ * Unified Mod Library page across EFF, EFMI, and BEM ecosystems.
+ *
+ * Full-viewport split workspace with collapsible character rail, segmented
+ * status filter, inline search, sort selector, ResizeObserver-backed
+ * virtualized Grid / List views, click-to-zoom lightbox, Mod Profiles,
+ * EFF keybinds + texture optimization + stale-export badges, EFMI one-click
+ * conversion handoff, and BEM 1.1/1.5 option/driver editors.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from '@tanstack/react-router';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { Button, Spinner, Text } from '@fluentui/react-components';
+import { CameraIcon, ConvertIcon, FolderIcon, PlusIcon, RefreshIcon } from '../../components/Icons';
+import { LibraryProfileBar } from '../../components/LibraryProfileBar';
+import {
+  PageContainer,
+  PageHeader,
+  StatusPill,
+  StudioCard,
+} from '../../components/StudioPrimitives';
+import type { EcosystemId } from '../../ecosystems/types';
+import { getEnabledEcosystems, useAppStore } from '../../stores/appStore';
+import { BemModOptionsDialog } from './BemModOptionsDialog';
+import { EffHeaderActions, EffImportCard } from './EffModActions';
+import { KeybindEditor } from './KeybindEditor';
+import './library.css';
+import { LibraryCoverBatchDialog, LibraryDeleteDialog, LibraryLightboxDialog } from './LibraryDialogs';
+import { LibraryGridCard } from './LibraryGridCard';
+import { LibraryListRow } from './LibraryListRow';
+import { LibraryCharRail, LibraryToolbar } from './LibraryToolbar';
+import { normalizeEcoScan, openLocalPath, type LibraryItem } from './libraryTypes';
+import { macDesktop } from '../../native/macos';
+import { useLibraryController } from './useLibraryController';
+
+export type { EffModEntry as ModEntry } from '../../rpc/schema';
+
+const GRID_GAP = 12;
+const CARD_TARGET_WIDTH = 208;
+const CARD_BODY_HEIGHT = 118;
+const GRID_ROW_PADDING = 14;
+const LIST_ROW_HEIGHT = 58;
+
+export function LibraryPage({
+  ecosystem = 'eff',
+}: {
+  ecosystem?: EcosystemId;
+} = {}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const settings = useAppStore((s) => s.settings);
+  const enabledEcosystems = useMemo(() => getEnabledEcosystems(settings), [settings]);
+  const ctl = useLibraryController(ecosystem);
+
+  const switchEcosystem = (eco: EcosystemId) => {
+    const dest =
+      eco === 'efmi' ? '/eco/efmi/library' : eco === 'bem' ? '/eco/bem/library' : '/library';
+    void navigate({ to: dest });
+  };
+
+  const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const [gridLayout, setGridLayout] = useState({ columns: 4, coverHeight: 168 });
+
+  useEffect(() => {
+    if (!gridEl || ctl.viewMode !== 'grid') {
+      return undefined;
+    }
+    const measure = () => {
+      const width = Math.max(320, gridEl.clientWidth - 6);
+      const nextCols = Math.max(
+        2,
+        Math.floor((width + GRID_GAP) / (CARD_TARGET_WIDTH + GRID_GAP)),
+      );
+      const cardW = (width - GRID_GAP * (nextCols - 1)) / nextCols;
+      const nextCoverH = Math.round(Math.max(150, Math.min(206, cardW * 0.76)));
+      setGridLayout((prev) =>
+        prev.columns === nextCols && prev.coverHeight === nextCoverH
+          ? prev
+          : { columns: nextCols, coverHeight: nextCoverH },
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(gridEl);
+    return () => observer.disconnect();
+  }, [gridEl, ctl.viewMode]);
+
+  const { columns, coverHeight } = gridLayout;
+  const rowHeight = coverHeight + CARD_BODY_HEIGHT + GRID_ROW_PADDING;
+
+  const rows = useMemo(() => {
+    const result: LibraryItem[][] = [];
+    for (let i = 0; i < ctl.filtered.length; i += columns) {
+      result.push(ctl.filtered.slice(i, i + columns));
+    }
+    return result;
+  }, [ctl.filtered, columns]);
+
+  const gridVirtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => gridEl,
+    estimateSize: () => rowHeight,
+    overscan: 4,
+  });
+
+  useEffect(() => {
+    gridVirtualizer.measure();
+  }, [rowHeight, columns, gridVirtualizer]);
+
+  const listVirtualizer = useVirtualizer({
+    count: ctl.filtered.length,
+    getScrollElement: () => listScrollRef.current,
+    estimateSize: () => LIST_ROW_HEIGHT,
+    overscan: 10,
+  });
+
+  const pageTitle =
+    ecosystem === 'efmi'
+      ? t('nav.efmiLibrary', 'EFMI 模组管理')
+      : ecosystem === 'bem'
+        ? t('nav.bemLibrary', 'BEM 模组库')
+        : t('nav.library');
+
+  if (ecosystem === 'eff' && ctl.error.includes('game directory is not configured')) {
+    if (macDesktop) {
+      return (
+        <PageContainer>
+          <PageHeader title={pageTitle} />
+          <StudioCard padding="18px">
+            <Text size={300}>{t('cutscene.localLibrary')}</Text>
+            <div style={{ marginTop: 14, display: 'flex', gap: 10 }}>
+              <Button appearance="primary" onClick={() => void navigate({ to: '/characters' })}>
+                {t('browser.roster')}
+              </Button>
+              <Button onClick={() => void navigate({ to: '/cutscene' })}>
+                {t('nav.cutscene')}
+              </Button>
+              <Button onClick={() => void navigate({ to: '/viewer' })}>{t('nav.viewer')}</Button>
+              <Button onClick={() => void navigate({ to: '/stage' })}>{t('cutscene.local')}</Button>
+            </div>
+          </StudioCard>
+        </PageContainer>
+      );
+    }
+    return (
+      <PageContainer>
+        <PageHeader title={pageTitle} />
+        <StudioCard tone="warn" padding="18px">
+          <Text size={300}>
+            {t(
+              'library.noGameDir',
+              'Game directory is not configured. Set it in the dependencies page or settings.',
+            )}
+          </Text>
+          <div style={{ marginTop: 12 }}>
+            <Button appearance="primary" onClick={() => void navigate({ to: '/deps' })}>
+              {t('home.goDeps')}
+            </Button>
+          </div>
+        </StudioCard>
+      </PageContainer>
+    );
+  }
+
+  const scanDir = ctl.scan?.dir;
+
+  return (
+    <PageContainer fullHeight>
+      <PageHeader
+        title={pageTitle}
+        badge={
+          ctl.charFilter ? (
+            <StatusPill tone="accent" onClick={() => ctl.setCharFilter('')}>
+              {ctl.charFilter} ×
+            </StatusPill>
+          ) : undefined
+        }
+        actions={
+          <div className="lib-head-bar">
+            <LibraryProfileBar
+              ecosystem={ecosystem}
+              conflicts={ctl.scan?.conflicts}
+              exclusive={ctl.exclusivePerChar}
+              onChangeExclusive={ctl.setExclusivePerChar}
+              onApplied={() => ctl.refresh(true)}
+              onSelectConflictChar={(ch) => ctl.setCharFilter(ch)}
+            />
+            <span className="lib-head-sep" aria-hidden="true" />
+            <div className="lib-head-group">
+              {ecosystem === 'eff' ? (
+                <EffHeaderActions
+                  entries={ctl.entries}
+                  busy={ctl.busy}
+                  scanLoaded={ctl.scan != null}
+                  setBusy={ctl.setBusy}
+                  onNotice={ctl.setNotice}
+                  onError={ctl.setError}
+                  onLibraryChanged={() => ctl.refresh(true)}
+                />
+              ) : null}
+              {ecosystem === 'bem' ? (
+                <button
+                  type="button"
+                  className="lib-head-btn"
+                  onClick={() => void navigate({ to: '/eco/bem/convert' })}
+                >
+                  <ConvertIcon size={13} />
+                  <span>{t('nav.bemConvert', 'BEM 转换')}</span>
+                </button>
+              ) : null}
+              {scanDir ? (
+                <button
+                  type="button"
+                  className="lib-head-btn"
+                  onClick={() => void openLocalPath(scanDir)}
+                >
+                  <FolderIcon size={13} />
+                  <span>{t('common.openDir', '打开目录')}</span>
+                </button>
+              ) : null}
+              {ecosystem !== 'bem' && ctl.allCoverCount > 0 ? (
+                <button
+                  type="button"
+                  className="lib-head-btn"
+                  onClick={() => ctl.setCoverPromptOpen(true)}
+                  title={t('library.coverBatchHint', '为模组批量截取 3D 封面')}
+                >
+                  <CameraIcon size={13} />
+                  <span>{t('library.coverBatch', '生成封面')}</span>
+                  {ctl.coverlessItems.length > 0 ? (
+                    <span className="lib-head-badge is-accent">{ctl.coverlessItems.length}</span>
+                  ) : null}
+                </button>
+              ) : null}
+            </div>
+            <span className="lib-head-sep" aria-hidden="true" />
+            <div className="lib-head-group">
+              <button
+                type="button"
+                className="lib-head-icon-btn"
+                onClick={() => ctl.refresh(true)}
+                disabled={ctl.scanning}
+                title={t('deps.probe', '刷新')}
+                aria-label={t('deps.probe', '刷新')}
+              >
+                <RefreshIcon size={13} className={ctl.scanning ? 'lib-spin' : undefined} />
+              </button>
+              <button
+                type="button"
+                className="lib-head-btn is-primary"
+                disabled={ctl.busy}
+                onClick={() => {
+                  if (ecosystem === 'eff') {
+                    ctl.setImportOpen((v) => !v);
+                  } else {
+                    void ctl.handleImportEco();
+                  }
+                }}
+              >
+                <PlusIcon size={13} />
+                <span>{t('library.import', '导入')}</span>
+              </button>
+            </div>
+          </div>
+        }
+      />
+
+      {ctl.scan && ctl.scan.conflictChars.length > 0 ? (
+        <StudioCard tone="warn" padding="9px 14px" style={{ marginBottom: 10, flexShrink: 0 }}>
+          <Text size={200}>
+            {t('library.conflictNotice', '检测到同角色多模组同时激活：{{chars}}', {
+              chars: ctl.scan.conflictChars.join('、'),
+            })}
+          </Text>
+        </StudioCard>
+      ) : null}
+
+      <LibraryToolbar
+        showCharRail={ctl.showCharRail}
+        onToggleCharRail={() => ctl.setShowCharRail((v) => !v)}
+        charFilter={ctl.charFilter}
+        onSelectChar={ctl.setCharFilter}
+        totalCount={ctl.entries.length}
+        charStats={ctl.charStats}
+        catalogChars={ctl.catalogChars}
+        ecosystem={ecosystem}
+        enabledEcosystems={enabledEcosystems}
+        onSwitchEcosystem={switchEcosystem}
+        statusFilter={ctl.statusFilter}
+        onChangeStatusFilter={ctl.setStatusFilter}
+        statusCounts={ctl.statusCounts}
+        query={ctl.query}
+        onChangeQuery={ctl.setQuery}
+        sortMode={ctl.sortMode}
+        onChangeSortMode={ctl.setSortMode}
+        viewMode={ctl.viewMode}
+        onChangeViewMode={ctl.switchViewMode}
+      />
+
+      {ecosystem === 'eff' && ctl.importOpen ? (
+        <EffImportCard
+          busy={ctl.busy}
+          setBusy={ctl.setBusy}
+          onImported={() => ctl.setImportOpen(false)}
+          onError={ctl.setError}
+        />
+      ) : null}
+
+      {ecosystem === 'bem' && ctl.scan?.isLiveBeDir === false && scanDir ? (
+        <StudioCard tone="info" padding="7px 12px" style={{ marginBottom: 10, flexShrink: 0 }}>
+          <Text size={200}>
+            {t('bem.localLibraryHint', '未检测到本机 Better Endfield，当前使用本地 BEM 库目录')}：
+            {scanDir}
+          </Text>
+        </StudioCard>
+      ) : null}
+
+      {ctl.notice ? (
+        <StudioCard tone="ok" padding="8px 12px" style={{ marginBottom: 10, flexShrink: 0 }}>
+          <Text size={200}>{ctl.notice}</Text>
+        </StudioCard>
+      ) : null}
+
+      {ctl.error && ctl.error !== 'game-dir-missing' ? (
+        <StudioCard tone="warn" padding="8px 12px" style={{ marginBottom: 10, flexShrink: 0 }}>
+          <Text size={200} style={{ color: '#F87171' }}>
+            {ctl.error.slice(0, 180)}
+          </Text>
+        </StudioCard>
+      ) : null}
+
+      <div className="lib-split">
+        {ctl.showCharRail ? (
+          <LibraryCharRail
+            totalCount={ctl.entries.length}
+            charStats={ctl.charStats}
+            catalogChars={ctl.catalogChars}
+            charFilter={ctl.charFilter}
+            onSelectChar={ctl.setCharFilter}
+            charSearch={ctl.charSearch}
+            onChangeCharSearch={ctl.setCharSearch}
+          />
+        ) : null}
+
+        <div className="lib-right-col">
+          {ctl.scan == null ? (
+            <div style={{ padding: 56, textAlign: 'center' }}>
+              <Spinner />
+            </div>
+          ) : ctl.filtered.length === 0 ? (
+            <StudioCard padding="0" className="lib-empty-card">
+              <Text size={300} style={{ color: 'var(--studio-text-muted)' }}>
+                {ctl.entries.length === 0 && ecosystem !== 'eff'
+                  ? ecosystem === 'efmi'
+                    ? t('efmi.emptyTitle', '未扫描到 EFMI 模组')
+                    : t('bem.emptyTitle', '当前还没有 BEM 模组')
+                  : t('library.emptyFilter', '没有符合当前筛选条件的模组')}
+              </Text>
+              {ctl.entries.length === 0 && ecosystem !== 'eff' ? (
+                <Text
+                  size={200}
+                  style={{
+                    color: 'var(--studio-text-muted)',
+                    maxWidth: 420,
+                    textAlign: 'center',
+                  }}
+                >
+                  {ecosystem === 'efmi'
+                    ? t(
+                        'efmi.emptyHint',
+                        '可在依赖与设置页指定 XXMI EFMI Mods 目录，或直接将模组压缩包拖入窗口。',
+                      )
+                    : t(
+                        'bem.emptyHint',
+                        '点击右上角「BEM 转换」把 EFMI 模组转成 .bem，或直接拖入 .bem 文件。',
+                      )}
+                </Text>
+              ) : ctl.hasActiveFilters ? (
+                <Button size="small" onClick={ctl.resetFilters}>
+                  {t('library.clearFilters', '重置筛选')}
+                </Button>
+              ) : null}
+            </StudioCard>
+          ) : ctl.viewMode === 'grid' ? (
+            <div className="lib-scroll-area" ref={setGridEl}>
+              <div style={{ height: gridVirtualizer.getTotalSize(), position: 'relative' }}>
+                {gridVirtualizer.getVirtualItems().map((vRow) => {
+                  const rowEntries = rows[vRow.index];
+                  return (
+                    <div
+                      key={vRow.key}
+                      className="lib-grid-row"
+                      style={{
+                        transform: `translateY(${vRow.start}px)`,
+                        height: rowHeight,
+                      }}
+                    >
+                      {rowEntries.map((item) => (
+                        <LibraryGridCard
+                          key={item.id}
+                          item={item}
+                          charLabel={ctl.displayCharOf(item)}
+                          coverHeight={coverHeight}
+                          selected={ctl.selectedId === item.id}
+                          pending={Boolean(ctl.pendingIds[item.id])}
+                          onSelect={() => ctl.setSelectedId(item.id)}
+                          onToggle={() => void ctl.handleToggleItem(item)}
+                          onArchive={
+                            ecosystem === 'eff'
+                              ? () => void ctl.runEffAction('library.archive', item)
+                              : undefined
+                          }
+                          onDelete={() => ctl.setDeleteTarget(item)}
+                          onKeybind={
+                            ecosystem === 'eff'
+                              ? () => ctl.setKeybindTarget(item)
+                              : undefined
+                          }
+                          onOpenBemOptions={
+                            ecosystem === 'bem'
+                              ? () => ctl.setBemPresetTarget(item)
+                              : undefined
+                          }
+                          onPreview3d={() => ctl.openInViewer(item)}
+                          onOptimizeLod={
+                            ecosystem === 'eff'
+                              ? () => ctl.openInViewer(item, 'lod')
+                              : undefined
+                          }
+                          onSendToConvert={(targetEco) => ctl.sendToConvert(item, targetEco)}
+                          onOpenDir={() => void openLocalPath(item.path)}
+                          onLightbox={(url) => ctl.setLightbox({ title: item.name, url })}
+                        />
+                      ))}
+                      {rowEntries.length < columns
+                        ? Array.from({ length: columns - rowEntries.length }).map(
+                            (_unused, i) => <div key={`pad-${i}`} style={{ flex: '1 1 0' }} />,
+                          )
+                        : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <StudioCard padding="0" className="lib-list-card">
+              <div className="lib-list-header">
+                <span>{t('library.colPreview', '预览')}</span>
+                <span>{t('workspace.character', '角色')}</span>
+                <span>{t('library.colName', '模组名称')}</span>
+                <span>{t('home.colStatus', '状态')}</span>
+                <span>
+                  {ecosystem === 'bem'
+                    ? t('bem.optionsBtn', '选项')
+                    : t('library.keybinds', '键位')}
+                </span>
+                <span>{t('library.colSize', '大小')}</span>
+                <span>{t('home.colAction', '操作')}</span>
+              </div>
+              <div className="lib-list-scroll" ref={listScrollRef}>
+                <div style={{ height: listVirtualizer.getTotalSize(), position: 'relative' }}>
+                  {listVirtualizer.getVirtualItems().map((vRow) => {
+                    const item = ctl.filtered[vRow.index];
+                    return (
+                      <LibraryListRow
+                        key={item.id}
+                        item={item}
+                        charLabel={ctl.displayCharOf(item)}
+                        rowIndex={vRow.index}
+                        startOffset={vRow.start}
+                        pending={Boolean(ctl.pendingIds[item.id])}
+                        onToggle={() => void ctl.handleToggleItem(item)}
+                        onPreview3d={() => ctl.openInViewer(item)}
+                        onOptimizeLod={
+                          ecosystem === 'eff'
+                            ? () => ctl.openInViewer(item, 'lod')
+                            : undefined
+                        }
+                        onKeybind={
+                          ecosystem === 'eff' ? () => ctl.setKeybindTarget(item) : undefined
+                        }
+                        onOpenBemOptions={
+                          ecosystem === 'bem'
+                            ? () => ctl.setBemPresetTarget(item)
+                            : undefined
+                        }
+                        onSendToConvert={(targetEco) => ctl.sendToConvert(item, targetEco)}
+                        onOpenDir={() => void openLocalPath(item.path)}
+                        onDelete={() => ctl.setDeleteTarget(item)}
+                        onLightbox={(url) => ctl.setLightbox({ title: item.name, url })}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            </StudioCard>
+          )}
+        </div>
+      </div>
+
+      <LibraryDeleteDialog
+        ecosystem={ecosystem}
+        target={ctl.deleteTarget}
+        onCancel={() => ctl.setDeleteTarget(null)}
+        onConfirm={() => void ctl.handleConfirmDelete()}
+      />
+
+      <LibraryLightboxDialog
+        lightbox={ctl.lightbox}
+        onClose={() => ctl.setLightbox(null)}
+      />
+      <LibraryCoverBatchDialog
+        open={ctl.coverPromptOpen}
+        count={ctl.coverlessItems.length}
+        totalCount={ctl.allCoverCount}
+        onCancel={() => ctl.setCoverPromptOpen(false)}
+        onConfirm={(mode) => ctl.startCoverGeneration(mode)}
+      />
+
+      {ctl.keybindTarget ? (
+        <KeybindEditor
+          entry={{
+            folder_name: ctl.keybindTarget.id,
+            in_mods: ctl.keybindTarget.inActiveDir,
+          }}
+          onClose={() => ctl.setKeybindTarget(null)}
+        />
+      ) : null}
+
+      <BemModOptionsDialog
+        target={ctl.bemPresetTarget}
+        onClose={() => ctl.setBemPresetTarget(null)}
+        onSaved={(nextScan) => {
+          if (nextScan) {
+            ctl.setScan(normalizeEcoScan(nextScan));
+          }
+          ctl.setBemPresetTarget(null);
+          ctl.setNotice(t('bem.selectionSaved', '已保存到 runtime.ini'));
+        }}
+        onError={ctl.setError}
+      />
+    </PageContainer>
+  );
+}
+
+export const UnifiedLibraryPage = LibraryPage;

@@ -1,0 +1,323 @@
+# 样例当前状态
+
+本文只记录当前有效包和已验证结果。历史 prototype、中间实验和已删除导出不再作为状态依据。
+
+## 祀-墨痕
+
+- 基础版 3.3 的本地实装修正版已由用户在游戏内验收，鞋面、裙片和肩带外观恢复。
+- 从基础版 3.3 和完整版 4.2 重新离线转换后，两个成品均通过 EFF Format 3 清单校验。每版处理了 18 个绘制区段，并核对了六个部件的 UV 和配套贴图。
+
+## 梨诺
+
+### 当前包
+
+```text
+outputs/exports/梨诺-efmi-static-test-v6-normals
+plugin\mods\梨诺-efmi-static-test
+```
+
+### 已验证
+
+- 坐标手性修复后，严重手腿/脸部变形和枝条状物理链已消失；
+- custom normals 修复后，腿部/皮肤硬边低模感已消失；
+- face 主 draw 导出顶点数与 EFMI compact 顶点数一致；
+- 材质贴图链路已恢复到可接受状态，用户实机确认“另外一个已经好了”。
+
+### 尚未接入/未验证
+
+- `$swapkey*` / 颜色变体；
+- physics；
+- LOD0 强制发布到全部 LOD；通用导出器已支持，但梨诺配置尚未接入。
+
+## 庄方宜 Summer Collection 1.1
+
+### 当前包
+
+```text
+outputs/exports/zhuangfangyi-efmi-lod-debug2
+plugin\mods\zhuangfangyi-efmi-static-test
+```
+
+当前安装包是 full-feature 实验包：静态材质、`$swapkey*` 部件切换、`$clothcolor`/`$underwearcolor` 颜色切换，以及 LOD0 几何发布到 lod0/1/2/3。
+
+### 当前导出内容
+
+- 21 个基础/部件替换 mesh Part；
+- 26 个颜色变体 mesh Part，总计 47 个 authored mesh；
+- 14 个 Texture resource，包括 clothcolor 3 档和 underwearcolor 6 档 diffuse；
+- C2 hairshadow、C8 cloth_02 输出隐藏替换；
+- `.005/.013` 透明上衣共享 `render_queue=3001`、`_characterRenderQueue=2001`；
+- `.007` 纱裙使用 `render_queue=3002`、`_characterRenderQueue=2002`；
+- Format 3 lod0 replacement 内写入 `lod.1/2/3` target。
+
+### 已验证
+
+- 坐标手性修复后，严重变形消失；
+- custom normals 修复后，硬边低模感消失；
+- 透明泳衣外套 v6e 实机效果已被用户确认可用；
+- v8b 离线导出验证：颜色 Part 同时受原 `$swapkey*` 与颜色 switch 控制，例如 `($switch_7 == 0) && ($switch_11 == 1)`；
+- full-lod 导出离线验证：`lod.1/2/3.path/asset/bundle` 已写入；
+- `bpy-module` backend 已能完整导出同结构包；
+- `--physics inherit` 离线链路已跑通，能写出 `[ResourcePhysics]`；`.007` 纱裙部分权重可转移到官方 `clothes_base_*` 链，roundtrip 能实例化 `MC_ClothL/R`。该 physics 实验不在当前 full-lod 安装包内。
+
+### 按键映射
+
+| 功能 | 键 |
+|---|---|
+| swapkey0 | Ctrl+5 |
+| swapkey1 | Ctrl+6 |
+| swapkey2 | Ctrl+7 |
+| swapkey3，3 状态 | Alt+7 |
+| swapkey4 | Ctrl+8 |
+| swapkey5，3 状态 | Alt+5 |
+| swapkey6，3 状态 | Alt+6 |
+| swapkey7，3 状态 | Alt+8 |
+| swapkey8 | Ctrl+9 |
+| swapkey9，原 Ctrl+] | F4 |
+| swapkey10，原 Ctrl+[ | F5 |
+| clothcolor | Ctrl+I |
+| underwearcolor | Ctrl+L |
+
+`Ctrl+[` / `Ctrl+]` 不在当前 EFF key 词表中，因此落到 F4/F5。
+
+### 尚未完成/限制
+
+- Format 3 没有独立 OutfitMenu section；当前只能提供 key switch label，不能做 EFMI 那种完整菜单分组/文案结构。
+- 新衣服布料链的碰撞体和复杂布料 authoring 仍是高级手工调优项；默认 `physics` 关闭。
+- full-feature 包的实机按键/颜色/LOD/物理表现尚未由用户逐项确认。
+
+## 2026-12-04 Telegram 三包转换修复（Si / Last Rite / Endministrator）
+
+以下三个包目前只在 `outputs/exports/` 生成离线验证版，尚未覆盖安装到 `plugin\mods`；实机目视确认前不要把它们当作最终无问题状态。
+
+| Mod | 离线验证包 | 修复前症状/基线 | 修复后离线结果 |
+|---|---|---|---|
+| Si Ink Mist full ver 4.2（`jsspsi`） | `outputs/exports/si-ink-mist-fix3` | Component3/14 CommandList 间接链断裂；Component14 因异长 vertex stream 被整段拒绝；对象系统 P1–P11 与 shader 分支把同一几何展开成数百份（首次修复中间态 71 mesh、Blender 内存约 7GB） | 56 meshes / 21 textures / 11 switches；`bones_checked=1075`、`bone_mismatches=0`、importer `FINISHED`、geometry audit `0 errors / 0 warnings` |
+| Last Rite Gratia（`lastrite`） | `outputs/exports/lastrite-gratia-fix2` | raw CrossIB 资源引用大小写不一致导致全部材质贴图丢失（22 meshes / 0 textures） | 22 meshes / 20 textures / 5 switches；`bones_checked=317`、`bone_mismatches=0`、importer `FINISHED`、geometry audit `0 errors / 0 warnings` |
+| Endministrator：Chromium v1.7fix（`endminf`） | `outputs/exports/endmin-chromium-fix2` | hairshadow 材质只有 scale/offset 元数据、没有任何真实 texture binding，被误认为可写贴图槽后导致整个导出硬失败 | 26 meshes / 24 textures / 7 switches / 1 control；`bones_checked=242`、`bone_mismatches=0`、importer `FINISHED`、geometry audit `0 errors / 0 warnings` |
+
+Si 的离线包现在包含此前缺失的 Component3/5/14，且重复 shader/pass 几何已折叠；但 `CustomShader*` 的加算/深度 pass、对象系统多 pass 调色和 GPU/交互变形不会完整复刻到 EFF。`repairedTriangles=20529` 主要来自源 Component5 输入中本来就存在的零面积/零 UV 三角形，离线审计不视为转换错误，仍需实机确认是否有细碎 artifact。
+
+## Last Rite Curtain Bikini v2
+
+### 当前离线验证包
+
+```text
+outputs/exports/lastrite-curtain-bikini-test
+```
+
+### 已验证
+
+- 角色：`chr_0026_lastrite`；官方 source 可由 AnimeStudio 生成；
+- 几何重建 22 个 draw object / 64054 triangles，无 warning；
+- component4 借用 component0 body buffer 的跨组件 draw 已支持；
+- `CustomShaderTransparency*` 外部 command list 的几何已提取；
+- EFF 导出 22 个 mesh，约 60.3MB；
+- `$part_*` 生成 4 组 key switch；原符号键不被 EFF key 词表接受，映射为 F4–F7；
+- 官方 importer roundtrip 通过；bone_sources 491 个 checked group 0 mismatch；几何/权重审计 0 异常。
+
+### 限制
+
+- `CustomShaderTransparency` 的 blend factor/半透明 render 语义未完整复刻；当前几何保留，但材质仍接近普通 donor 材质；
+- component4 迁移 body draw 的 LightMap 因 donor material 没有 `_MetallicGlossMap` 被跳过一次；
+- 未做实机目视确认；physics 关闭。
+
+## Xaihi Snowflower Bikini EFMITTL
+
+### 当前离线验证包
+
+```text
+outputs/exports/xaihi-snowflower-bikini-test
+```
+
+### 已验证
+
+- 角色：`chr_0011_seraph`；官方 source 可由 AnimeStudio 生成；
+- EFMI 1.46 `$\EFMITTL\first/count + run CommandList\EFMITTL\Draw` 已支持；
+- 几何重建 23 个 draw object / 86107 triangles；
+- EFF 导出 23 个 mesh，约 59.7MB；
+- `$part_0`/`$part_11` 生成 2 组 key switch；原符号键映射为 F4/F5；
+- 3 个 TTL draw 使用透明材质近似导出；
+- 官方 importer roundtrip 通过；bone_sources 340 个 checked group 0 mismatch；几何/权重审计 0 异常。
+
+### 限制
+
+- TTL alpha、mask channel、lit/unlit 双 pass 和精确 render queue 未完整复刻；报告保留 `TTL transparent material approximation applied`；
+- 1 个 Mask 没有已证明的 EFF 槽位，跳过；
+- 未做实机目视确认；physics 关闭。
+
+## Ardelia 小羊-校园 JK
+
+### 当前离线验证包
+
+```text
+outputs/exports/ardelia-campus-jk-test
+```
+
+### 已验证
+
+- 角色：`chr_0025_ardelia`；官方 source 可由 AnimeStudio 生成；
+- 高质量 fur official mesh `S_actor_ardelia_fur_01_lod0_20.mesh` 已纳入 slot 匹配，component12/13 正确识别为其两个 submesh；
+- `count=3` 退化 draw 按隐藏原组件处理，不作为可见几何导出；
+- 几何重建 26 个 draw object / 266906 triangles；
+- EFF 静态导出 25 个 mesh，约 336.9MB；
+- `$swapkey2`–`$swapkey15` 生成 14 组部件 key switch；
+- 官方 importer roundtrip 通过；bone_sources 520 个 checked group 0 mismatch；几何/权重审计 0 异常。
+
+### 限制
+
+- 这是静态转换：XXMI `res/*.hlsl`、compute colorize/lightmap、取色器菜单和动态换色 UI 不会进入 EFF；
+- silk/whitebase 自定义 shader 差异不复刻；默认使用 whitebase 静态外观；
+- FXMap 没有已证明的 EFF 槽位，16 处跳过；1 个 face NormalMap 因 donor 无 normal slot 跳过；
+- `$swapkey1` 带 `ps == 1718.1` 复合条件，未作为 key switch 导出；`$swapkey16/17` 属于颜色/ shader 状态，不是当前 mesh-part switch；
+- 未做实机目视确认；physics 关闭。
+
+## Gilberta Formal Dress Menu
+
+### 当前离线验证包
+
+```text
+outputs/exports/gilberta-formal-fixed2
+```
+
+### 已验证
+
+- 角色：`chr_0013_aglina_postmodel`；官方 source 已存在并可由 AnimeStudio 生成；
+- 修复兄弟 `LOD1.ini` entrypoint 抢占后，EFF 导出从错误的 14 个并行 LOD0/LOD1 mesh 降为 7 个 LOD0 替换 mesh；
+- RabbitFX 高槽位贴图链路恢复后导出 5 张 DDS：body Diffuse/Normal，outfit Diffuse/LightMap/Normal；
+- body custom NormalMap 已激活 `_UseBumpMap=1`，法线 texture section 标记 `linear=true`；
+- `--audit` 离线三件套通过：`bones_checked=117`、`bone_mismatches=0`、official importer `FINISHED`、几何/权重审计 `errors=0 warnings=0`；
+- 导出 3 组 key switch；完整 unittest/i18n 门禁通过。
+
+### 限制
+
+- 未做实机目视确认；`clothes_piaodai_*` 条带是否仍有姿势态拉伸需要用户进游戏复核；
+- `CustomShaderSurface`、`Chest/HipDrag` 等 EFMI GPU/交互状态面未复刻；当前是静态材质与骨骼替换，physics 关闭；
+- custom NormalMap 没有对应官方游戏 normal 资源，Texture section 只能借用 donor 模板身份但已覆盖自定义 DDS 数据。
+
+## 当前维护原则（v1.2.0+）
+
+1. Endfield Studio `v1.2.0`（`https://github.com/Arborsm/Endfield-Studio`）已完成三生态统一架构（EFF / EFMI / BEM）、全目录 46 个角色/形态条目 + 87 把官方武器（`wpn_*`）自动指纹识别、离线优先 3D 查看器（含真实磁盘 LOD0–3 检视与 WASM 模拟减面）、显存诊断与批量 UV/Auto-LOD 优化交付；
+2. 接入新干员/新武器或排查社区复杂 Mod 时，先运行 `scripts/build_character_fingerprints.py` 增量更新指纹表，再用 `python -m studio.cli.convert --audit` 执行单会话 Blender 5.2 导出与离线审计三件套；
+3. physics 默认保持 `off`，仅在明确需要继承官方物理骨链时开启 `--physics inherit` 并按 Mod 覆写配置 `cloth_weight_transfer`；Auto-LOD 默认预设为 `quality`（75% / 50% / 28%），自动跳过已有作者手工多 LOD 的包。
+
+## 实机测试回归修复记录（2026-11-27）
+
+针对 37 包测试库首批实机反馈的 4 类异常，已完成根因定位、通用管线修复，并用 `--audit` 完整跑通 Blender 三件套（`audit_exported_bone_sources` + `verify_eff_import` + `audit_eff_import_geometry`）复验 13/13 通过（0 error / 0 warning / 0 bone mismatch）：
+
+- **`zhuang_fangyi_noctilucentmaid_free_v11_SFW-217F1D-eff`（裙摆/袖子炸模 + 身体贴图错位）**：根因是 `efmi_mod_reconstruct.py` 把 `if $lod_level == 0` 误判为次级 LOD 分支，导致同一 CommandList 内跨组件切换 `ib` 后 `vb0/vb1/vb2` 停留在原组件引发 IB/VB 错配。已修复为仅跳过非 LOD0 分支，并在几何审计中新增超长畸变边（`>0.85m`）拦截。重导复验 `meshes=37, tex=17, bones_checked=321, mismatches=0`。
+- **`ZhuangFangyi_RadialGUI`（`2DC3AE`）及其他 7 个 0 贴图包**：根因是未追踪辅助贴图 CommandList（`ps-t*->Format`、资源别名、`[TextureOverride_Texture*]` 组件映射）及 DDS 头格式探测。修复后 `2DC3AE` 恢复 11 张贴图、`87BDBB` 恢复 11 张贴图、`223095` 恢复 15 张贴图、`E662E9` 恢复 16 张贴图等，全部通过三件套审查。
+- **`last_rite_siris_hair&tail_toggle-1E3CE7-eff`（自定义发型刘海透明穿透 + 漏隐藏原皮部件）**：修复 Raw XXMI `if` 分支贴图作用域防止泄漏到原皮头发，并吸收同目录 `IBSkip.ini` 隐藏 `cloth_02`/`cloth_05`。后续的“关闭 `_DrawUnderBrow` + 只补 vanilla `hairt`”已被证伪为不完整变通；当前通用修复是保留所有重复末 submesh 的 renderer material pass（自定义与原皮分支都包含 slot 1），保持 `_DrawUnderBrow` 官方值，仅在自定义 UV 继承官方 `_HairBrowMask` 时把阈值中性化为 `0`。复验 `meshes=13, tex=7, bones_checked=273, mismatches=0`。
+- **`Ardelia-Summer Flower`（`87BDBB`）与 `mod-A537D9-eff`（EFF 整包拒载）**：`eff_log.txt` 实锤 `[DEMAND-F10-MOD-SKIP] reason=Mod shortcut overlaps a global shortcut: KeySwitch12`，因回退键池顺序分配了 `F9`/`F10` 与 EFF 全局重载键冲突。已禁止全局保留键并改用安全回退键池，全库 0 热键冲突。
+
+## 头发多材质 pass 修复离线验证
+
+- `Last_Rite_Bunny_Girl_v3` 重转后 `[ReplaceS_actor_lastrite_hair_01_lod0]` 同时包含 slot0 `hair_01` 与 slot1 `hairt_01` 两个 Part；两者共享 EFMI 贴图覆盖，slot0 不写 `_DrawUnderBrow`（继承官方 `1`），两者 sparse material 均为 `_HairBrowMaskThreshold=0`；`--audit` 通过（bones 142/142、import/geometry 0 error）。
+- `SERENAGILBERTA` 重转后 3 个 `hair_01` 分支均补齐 slot1 `hairt_01`；因源 Mod 自带 `_HairBrowMask`，不覆盖官方阈值；开关表达式在两个 pass 上保持一致；`--audit` 通过（bones 722/722、import/geometry 0 error）。
+- `last_rite_siris_hair&tail_toggle` 重转后原皮 `hair_res_copy` 与自定义 `hair_seris_copy` 分支都包含 slot0/slot1；原皮分支不写 `material=`，直接继承官方 hair/hairt，自定义分支使用对应克隆材质；`--audit` 通过（bones 341/341、import/geometry 0 error）。
+
+## 2026-11-27 全量重转验证
+
+**根因修复**：新版 XXMI/EFMI 工具导出的 mod.ini 使用简写 `format = R32_UINT`（无 `DXGI_FORMAT_` 前缀）+ `stride = 4`（单索引字节宽），`decode_indices` 的硬编码比较全部落空后尺寸启发式撞车，IB 按 uint16 误读——索引与 0 交替排列，一半三角形退化被过滤、剩余乱连接形成跨越包围盒的超长边。这是测试集批量炸模/拉丝的核心根因（莱万汀 2DD045 实证：源数据最大边 0.063m 完全健康，导出却 1491 条 >0.85m 边）。
+
+**全量重转结果**：mod_library 41/41 包用修复后管线重转并覆盖安装（`scripts/batch/reconvert.py`，hash 后缀映射 d3dx-Endfield 压缩包自动解压）。
+
+- 39/41 审计完全干净（bone_sources 全对、导入 FINISHED、几何 0 异常）
+- `mod-21336E`（洁尔佩塔）贴图恢复导出（10 张），黑脸问题待实机确认
+- 残余已知问题 2 包贴图 0 导出：`mod-48EDE2`（移植版，贴图经 `ResourceNativePS*` 快照+条件替换的复杂绑定）、`Typhoeus OG GUI`——绑定语义未覆盖，mesh/骨骼正常
+
+待用户实机逐包验证四类症状（拉丝/贴图错位/静止炸模/原皮穿透）是否消除。
+
+## 2026-11-27 晚间批量回归（第二轮根因修复）
+
+### 已修复并实机确认
+- **眼睛/眉毛消失**（全测试集影响）：EFMIv1 刚性部件 stride=4 blend（u32index-rigid）
+  不支持导致 iris mesh 丢弃 + cpu_posed 部件（`draw = from_caller`）被误当隐藏处理。
+  实机确认：1548EA 弹弓比基尼眼睛眉毛已回归（用户截图验证）。
+- **炸模揉团**（前一轮已修）：R32_UINT 简写 IB 宽度误读，实机确认 mesh 几何正常。
+
+### 已修复待实机验证
+- **洛茜 Rossi writing 只剩头**：shape key 池化缓冲 `Pool_ShapeKeyedPositionsRW`
+  bind 解析缺失导致 body 组件全部 draw 重建失败被误隐藏，叠加衣服 mesh 挂 hood=1
+  开关。vb0/vb3 键缺失或 Pool 引用时回退 `Resource_ComponentN_VB0`（bind pose 正确，
+  writing 变形效果属 EFF blendshape 后续增强）。离线验证：C3 全系列 14 个条件变体
+  重建成功、body 回归、warnings 归零、安装包 27 mesh 含 body+hood=0 衣服。
+
+### 调查中
+- **Typhoeus OG GUI 0 贴图**：复杂自定义模块贴图绑定语义未覆盖。
+
+## 2026-11-27 晚间第四轮实机回归修复（8/8 三件套审查通过并覆盖安装）
+
+针对第三轮实机截图反馈的 5 类问题定位并修复，全部 8 个直接受影响包以 `--audit` 重转覆盖写入 `plugin\mod_library\`（0 error / 0 warning / 0 bone mismatch / 0 slot collision / 0 畸变几何）：
+
+1. **`mod-A537D9-eff`（弭弗礼服变成原皮花纹）**：`if $color == 0 ... elif $color == 1 ... endif` 在进入 `elif` 时把 `current_texture_refs['Diffuse']` 清空，导致 `0D.dds`/`3D.dds` 丢失而回退到官方原皮贴图。现保留 `$*color*` 默认分支贴图并在重建层以组件默认贴图兜底合并，`A537D9` 贴图文件由 4 增至 6（`0D.dds` 黑红礼服 + `3D.dds` 肤色丝袜回归，13 个按键开关正常）。
+2. **`mod-48EDE2-eff`（诀 0 贴图 + 脸部/眼部缺失）**：两处叠加——(a) 多个原生透传组件共享 `CommandList_Draw_Native` / `CommandList_Draw_Face`（`drawindexed = INDEX_COUNT, FIRST_INDEX, 0`），此前既未识别 `INDEX_COUNT` 透传又因 `draw_section_to_cid` 一对一覆盖导致脸/眼被隐藏；(b) 贴图由 `$outfit_draw = 1..8` 分发到 `[TextureOverride_Texture_*]`。现支持多组件共享透传段与变量分发贴图，`48EDE2` 贴图文件由 **0 恢复至 19 张**，脸/眼/眉透传保留。
+3. **`TangTang Seaside Breeze 1.4-6C424B-eff` & `tangtang-26CF54-eff`（汤汤胸/腰穿模与原皮长条叠模）**：实测 `6C424B` 自身 C2 上衣位于 C0 胸部前方 1.2–1.6 cm，并无自身模型穿模；实机穿模原因是主 INI 内 6 个 `[TextureOverride_IB_*]` `handling = skip` 段此前仅解析独立 `IBSkip*.ini` 而被漏掉，导致官方 `cloth_02/03/04` 原皮衣服未隐藏直接叠在泳装上。现主 INI 内 `[TextureOverride_IB_*]` 同步纳入隐藏目标（`build_bone_slot_map` 在有 merged skeleton 时亦追加此类空 draw 隐藏组件），两包均恢复隐藏 3 个官方原皮部件。
+4. **`mod-E662E9-eff`（莱万汀牛仔裤橙粉发光块）**：官方终末地材质自发光贴图槽名为 `_EmissionMap`（而非 `_EmissiveTex`），导致作者消光用纯黑自发光图 `5e888920` 未写入，官方火焰自发光透出。现优先绑定 `_EmissionMap`。
+5. **半红半黑分裂脸（`akekuri` 秋栗、`E662E9` 莱万汀、`21336E` 洁尔佩塔、`FCAE10` 洛茜等）**：实测 `t=9750205d` 是终末地全角色共用的 2×2 透明表情叠加图（红晕 + 眼部黑影，83.9% 像素 `alpha=0`），因仅标单组件而在 `[TextureOverride_Texture*]` 兜底中击败双组件真脸漫反射（`ec93f88d` / `ec2e8f4b` / `1ccdee86`）。现 RGBA 采样拦截高透明叠加图（`trans_alpha > 65%` 且 `alpha_mean < 0.30`）与 `9750205d`，全部恢复真脸 `_BaseMap`。
+
+## 2026-11-27 晚间第三轮系统性根因修复（8/8 三件套审查通过并覆盖安装）
+
+针对实机反馈的 `CB2057`（诀）、`A537D9`（弭弗）、`2DD045`（莱万汀 Twin Flames 姿态扭曲）、`E662E9`/`1548EA`/`akekuri`（衣服发黑或粉红发光方块）及 `408C9F`（Emerald Wonderland 导出失败），定位并修复四类通用根因，全部 8 包以 `--audit` 重转覆盖安装到 `plugin\mod_library\`（0 error / 0 warning / 0 bone mismatch / 0 slot collision / 0 畸变几何）：
+
+1. **非合并骨架全局骨骼槽位碰撞（`CB2057`、`A537D9`、`2DD045`、`1548EA`、`D477A2` 共 5 包）**：缺少 `[CommandListInitializeMergedSkeleton]` 时所有组件 `offset = 0`，`apply_bone_names` / `audit_exported_bone_sources` 的全局槽位表被后续组件静默覆盖（此前 5 包碰撞 72–418 槽位，且审计漏报）。现统一分配 `cid * 4096` 互不重叠槽位、跨组件借用 `VB2` 按源组件偏置解析，并在 `build_bone_slot_map` / `apply_bone_names` / `blender_fast_pipeline` / `audit_exported_bone_sources` 加入硬性槽位冲突拦截。
+2. **VELO CrossIB 非主色 pass 重复导出与开关丢失（`A537D9` 腿部花纹理叠模、`CB2057` 重复绘制与 pass 守卫误隐藏）**：过滤 Provider 的纯非主色 pass（`vs`/`$slot_pass`/`$efmi_guard_*_pass` 仅命中 `200/201/204/205`），在默认可见性与开关解析中忽略运行时 pass/LOD 守卫变量，并对轻微 IB 尾部越界按整三角截断而非整段丢弃。`A537D9` 恢复为 35 mesh + 13 个有效按键切换，`CB2057` 稳定 22 mesh / 263 bones 0 mismatch。
+3. **`BC7-sRGB` 纯黑 `_EmissiveTex` 抢占 `_BaseMap` + 分支局部贴图污染（`akekuri` 衣服纯黑、`E662E9` 裤面粉红块、`1548EA` C0 发黑）**：并非 RabbitFX 着色器上色导致；实测源包内存在真正的全彩 `_BaseMap`（如 `akekuri` `6ce62a4b` 37.7MB、`E662E9` `a265ced0` 16MB 与 `f32baaa7` 8MB、`1548EA` `9742a9bb` 16MB），仅因同为 `BC7-sRGB` 的纯黑 `_EmissiveTex` 排序在前抢占了 `Diffuse`。现通过 32×32 缩略采样把极暗稀疏 sRGB 自动分流至 `Emissive → _EmissiveTex`，多候选按分辨率与非零覆盖率优选，并隔离分支内局部 `ps-t*` 不污染组件默认贴图。
+4. **`_BaseMap` 槽缺失保护（`408C9F` Emerald Wonderland 1.2）**：`material_texture_overrides` 补齐 `'eiem_texture._BaseMap' in source_mat` 保护，重转通过（28 mesh / 18 tex / 12 switches / 554 bones 0 mismatch）。
+
+## 2026-11-27 v1.0.0 里程碑（预览图、UI 部件开关全量补齐与 Endfield EFF Studio 发布）
+
+- **全库预览图补齐**：`studio/cli/convert.py` 导出自动保存 `preview.jpg`，并已为游戏库 `plugin\mod_library\` 内 46 个含源预览图的 Mod 包补齐 `preview.jpg`。
+- **UI 驱动部件开关批量重转（15/15 三件套 `--audit` 全通过）**：针对无 `[Key*]` 的屏幕菜单/轮盘 UI Mod（`akekuri`、`E662E9`、`CB2057`、`DFF454`、`0C3086`、`B2EA00`、`2DC3AE`、`DC88CA`、`A6DC56`、`21336E`、`657741`、`8D59DF`、`FCAE10`、`3D8037`、`D477A2`），新增命名空间全局变量解析、`[CommandListProcessToggles]` 单变量与复合 `&&`/`||`/`!=` 别名默认求值及互斥折叠，15/15 全部 0 error / 0 bone mismatch 通过并更新至 `plugin\mod_library\`（其中 14 个成功提取 1–44 个部件开关）。
+- **`Endfield EFF Studio v1.0.0` & `eff_mod_switcher.dll v1.0.0`**：
+  - 游戏内切换器升级为 3 列大图卡片网格、无锁内存流图片缓存、修复放大浮层互斥锁死锁、生效卡片下方内联部件开关抽屉与默认开启的全局热键冲突屏蔽（`test_core.exe` 40/40 PASS + `LIGHTBOX_OK`）。
+  - Studio 集成「Mod 库管理」（EFF 压缩包/文件夹拖入收录、启动自动巡检 `plugin\mods` 提示归纳、EFMI Mods 目录自动探测与一键批量转库、原地 `[KeySwitchN]` 快捷键/显示名编辑）与「依赖与下载」（新增 EFF 运行时框架 GitHub 安装/更新/卸载 + 内置 `eff_mod_switcher` 一键安装/更新/卸载）。
+
+## 2026-12-02 Telegram 14 压缩包（15 目标）全链路根因修复与离线审计验证
+
+针对外部社区收集的 14 个代表性高复杂度 EFMI/XXMI 压缩包（共 15 个独立转换目标，涵盖合并/非合并骨架、CrossIB、2D GUI 面板、动态 UV Cutout 遮罩、跨命名空间计算着色器多帧形变、浮点循环 `EFMITTL` 透明度、复合条件多槽位换色、按开关切换的官方贴图哈希覆盖、`.rar` 归档、`DISABLED` 目录包装及纯静态无骨骼武器 Mod），从通用机制层完成根因修复并在 `work/tg-audit/verified-out/` 全量跑通入库提取、目标自动识别与 `studio.cli.convert --audit` Blender 5.2 三件套审查（15/15 全部 `rc=0`、总计检查 9,368 个顶点组 `0` bone_sources mismatch、`verify_import == ['FINISHED']`、`0` 几何/权重/超长边异常）：
+
+- **#01 `[Levi] Liino_MagicalBunny.7z`（`liino`）**：`elif/else` 取反累积 + 有限域布尔不相交覆盖求解，修复 C7 三套身体（`Liino C` / `Liino Inv` / `Liino.002`）叠模 Z-fighting 并恢复 `$six2`（`ALT+6`），重复 `CommandList_Draw_Component16` 自动去重（42 meshes, 13 DDS, 8 switches）。
+- **#02 `ardeliansfw_e2c27.7z`（`ardelia`）**：跳过无 `[TextureOverride_EntryPoint_*]` 的死代码段 `Component0/4/5`（保留 `donor_only_components` 供体槽映射），消除 3 条孤立组件告警并显式记录缺失贴图引用告警（8 meshes, 3 DDS）。
+- **#03 `DISABLED Arcane Competitive Swimwear Mod By FengliS.7z`（`lizhiyan`）**：支持 `DISABLED` 目录扫描与前缀剥离、支持 `ps-t* = res Resource_*` 语法并令 `infer_texture_kind` 优先于槽号回退表，7/7 张 DDS 贴图全部恢复并准确绑定 `_BaseMap`/`_BumpMap`/`_MetallicGlossMap`/`_EmissionMap`（10 meshes, 7 DDS）。
+- **#04 `DISABLED_Arcane：Libertas & Gui_Animation_llx4.zip`（`lizhiyan`）**：`raw_crossib.py` 分支贴图独立作用域恢复 `Toys` 与各隐藏分支贴图、移植 `EFMITTL\Draw` 纱质半透明（保留预饱和乘数）、支持单臂条件 `ib`（`CoverageCutout_Index` 右臂防穿模切分）、过滤 `LOD1` 伪组件并提取联动面板开关与 `GlowMap`（59 meshes, 37 DDS, 14 switches, 22 controls）。
+- **#05 `Laevatain Red Rosa by LunarBun 1.40 FIX.7z`（`laevatain`）**：纯数字子目录 `42/` 自动继承父目录名（不再生成 `42-eff`），保留 `; Draw Component` 注释前后的 `$makeup`（`=` → `NUMPADPLUS`，`F1.dds`/`F2.dds`）换妆变体及 `0FX` 遮罩裁切（14 meshes, 12 DDS, 10 switches）。
+- **#06 `NEUROLINKFANGYI.7z`（`zhuangfangyi`）**：`find_official_character_source` 接入 `official_source_dir` / `eff-source`，`GlowMap`（`glow.dds`）写入身体材质 `_EmissionMap` 并自动激活 `float._UseEmission=1` 与 `_EmissionColor=1,1,1,1`（14 meshes, 6 DDS, 4 switches）。
+- **#07 `perlica Crimson Rumor 1.7.zip`（`perlica`）**：结构化支持 `$clothcolor == X && $stocking == Y` 双变量 × 双槽位（`_BaseMap` + `_BumpMap`）材质变体克隆，默认 `0,0` 准确绑定 `DiffuseMap` + `NormalMap`（不再被末分支 `DiffuseMap5` 覆盖），识别 `_LOD1` 入口别名消除告警（126 meshes, 12 DDS, 15 switches）。
+- **#08 `SERENAGILBERTA.7z`（`gilberta`）**：大小写折叠识别 `Key = 9`（`$glowToggle`），导出发光/常驻双材质变体并忽略原版全黑自发光占位图（25 meshes, 14 DDS, 6 switches）。
+- **#09 `Typhoeus：Nya Tech & GUI_Animation_llx4.zip`（`typhoeus`）**：`HighLightMap` 不再覆盖 `_MetallicGlossMap`；浮点循环 `$stocking_opacity` + `StockingOpacityMask` 按状态预烘焙且丝袜分支严格互斥零叠模；`[Present]` 开关驱动形变（`$jacket_mode` → `No_Suit`、`$stocking_mode` → `Stocking`）编译为 `[Binding*]`，保留 `Nipple_big` `max=2`；抑制 14 个 `condition = 0` 占位键抢占数字键 `1`/`2`（44 meshes, 48 DDS, 18 switches, 7 controls）。
+- **#10 `Velvet Reverie.7z`（`endminf`）**：结构化识别 `$swapkey12..15` 全部 4 组换色/换妆开关（13/13 switches），修复 `endif` 分支贴图还原确保默认态为状态 `0` `DiffuseMap`，映射 `-`/`=` 热键（41 meshes, 25 DDS, 13 switches）。
+- **#11a / #11b `Zhuang Fangyi Ink Cheongsam full ver 5.3_llx4.zip`（`zhuangfangyi` + `zhuangfangyi_ult`）**：拆分多子包时保留共享 `namespace = ZhuangFangyiInkCheongsam`；追踪 `ps-t*` `Backup` 恢复防止 `body.dds` 污染原版头发/发髻/尾巴，sRGB 纯黑消光图 `sn.dds` 归入 `_EmissionMap` 而保留 `N.dds` 于 `_BumpMap`；采样 `ResourceFXMap_body1..10` 动态裁切被旗袍/丝袜遮挡的裸体三角面并保留 Blender 5.2 顶点组权重；补齐 `$swapvar_toggle_neiku`/`neiyi` 布尔可见性、`11b` 全部 `$slot_active == 1` 贴图替换及跨命名空间 `CustomShaderZfMorph2` 胸围多帧插值滑条（11a: 60 meshes, 4 DDS, 12 switches, 1 slider；11b: 13 meshes, 20 DDS, 1 slider）。
+- **#12 `楔子替换艺术暴君.zip`（武器 `wpn_pistol_0008`）**：自动识别官方手枪「楔子」并按需解包 `wpn_pistol_0008.eff`，过滤 `$mesh_lod` 非 LOD0 分支，完成无骨骼静态网格重建导出、`CustomShader_ArtfulEmissive*` 自发光折叠及准星/零件 `02_lod0..3` `[Replace]` 隐藏（1 mesh, 4 DDS, 0 bone/geom errors）。
+- **#13 `管理员 基石 v1.1.rar`（`endminf`）**：通过系统内置 `tar.exe`（bsdtar）安全解压 `.rar`；非透明像素 sRGB 统计恢复 `shorts_white`/`sweater_white`/`sock_*`/`headpiece_gold` 全部浅色稀疏 UV 贴图，隔离 `C3` `headpiece=0` 原皮分支，并将 `$bem_hair`（`Alt+2`）与 `$bem_iris`（`Alt+5`）哈希条件贴图导出为开关变体（19 meshes, 10 DDS, 7 switches）。
+- **#14 `티폰_스쿨미즈.7z`（`typhoeus`）**：官方哈希槽位角色优先保护 `_ParallaxTex`（`36ef5ced` 512×512 噪声图）不被误提拔为 `Diffuse`，尾巴 `Comp 10`（`cloth_04`）准确绑定 2048×2048 `28ef925d` 为 `_BaseMap`，并支持 `.jpg` 尺寸读取与转码（14 meshes, 29 DDS）。
+
+
+
+
+
+## 2026-12-04 skeleton 注册拒载事件（已修复）
+
+### 现象
+
+用户实机反馈：转换包在 Studio viewer 与游戏内切换器 GUI 中一切正常（预览、部件开关齐全），但游戏内角色完全不应用 Mod。`plugin\eff_log.txt` 每个 generation 都出现：
+
+```text
+[DEMAND-AUTHOR-MOD-SKIP] mod=si-ink-mist-fix3 reason=missing Skeletonchr_0036_jsspsi_postmodel_0.type otherModsContinue=1
+```
+
+### 根因
+
+`copy_official_skeletons()` 自 2026-05 起把官方 `.skeleton` 复制进包并在 `mod.ini` 头部注册 `[Skeleton*]` 区块（只有 `path=`）。EFF 运行时 Format-3 清单解析要求 skeleton 区块必须带 `type=skeleton`，且文件本体须为 kind-8 Format-3 封套（id/path/sha256 元数据 + 负载校验）；缺 `type` 键直接抛 `missing <section>.type`，**整个 Mod 在 catalog 构建期被永久跳过**——查看器/切换器不经此校验，故表现正常。运行时只会在 `[Mesh*]` 以 `skeleton=<id>` 引用且骨架含非 source 新骨时才消费 author skeleton，EFMI 转换两者皆不涉及，注册本就零收益。受影响范围为全部携带 skeleton 注册的转换包（游戏目录 12 个 + outputs/exports 12 个），包括 si-ink-mist、lastrite-gratia、tangtang、kay、estella、gilberta、endmin 等系列；无 skeleton 注册的包（梨诺、庄方宜等）不受影响、一直正常。
+
+### 修复
+
+- `copy_official_skeletons()` 不再写 INI 注册，文件仍复制（viewer 专用）；
+- `studio/viewer/package_descriptor.py` 改为扫描 `skeletons/` 目录发现 sidecar，不再依赖 INI；
+- `scripts/audit/batch_audit_packages.py` 静态扫描新增 `SKELETON_REGISTRATION_REJECTS_MOD` 错误项；
+- 游戏目录与 `outputs/exports` 全部现存包已就地剥离世袭 `[Skeleton*]` 区块；
+- 离线 Format-3 清单校验器（`work/format3-validate/validate_format3.py`，移植自上游 `eiem_resource_directory.h` / `eiem_runtime_author_manifest.h` 的 Require 规则）确认 33 个游戏目录包除该问题外无其他违规。
+
+### 附带发现（非根因）
+
+切换器触发热重载的瞬间恰逢其在 `mods`/`mod_library` 间搬移目录，EFF prepare 阶段目录迭代偶发 `recursive_directory_iterator::operator++: 系统找不到指定的路径` 整代拒载；属竞态，EFF 自动重试 2 秒后均自愈，无需处理。

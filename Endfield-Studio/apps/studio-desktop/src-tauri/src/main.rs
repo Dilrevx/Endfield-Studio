@@ -1,0 +1,31 @@
+// Prevents an additional console window on Windows in release builds.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod dds;
+mod native;
+mod roots;
+mod sidecar;
+mod studiofs;
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(roots::RootRegistry::new())
+        .manage(sidecar::SidecarState::new())
+        .register_uri_scheme_protocol("studiofs", |ctx, request| {
+            studiofs::handle_request(ctx.app_handle(), request)
+        })
+        .invoke_handler(tauri::generate_handler![
+            sidecar::studio_invoke,
+            studiofs::studiofs_check,
+            native::open_path,
+            native::stage_read_glb,
+            native::decode_eff_dds
+        ])
+        .setup(|app| {
+            sidecar::spawn_backend(app.handle());
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

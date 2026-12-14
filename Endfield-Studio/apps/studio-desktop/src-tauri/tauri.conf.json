@@ -1,0 +1,35 @@
+{
+    "$schema": "https://schema.tauri.app/config/2",
+    "productName": "Endfield-Studio",
+    "version": "1.3.1",
+    "identifier": "com.endfield.studio",
+    "build": {
+        "frontendDist": "../dist",
+        "devUrl": "http://localhost:3100",
+        "beforeDevCommand": "pnpm dev",
+        "beforeBuildCommand": "pnpm build"
+    },
+    "app": {
+        "windows": [
+            {
+                "title": "Endfield Studio",
+                "width": 1360,
+                "height": 860,
+                "minWidth": 980,
+                "minHeight": 640,
+                "resizable": true,
+                "decorations": false,
+                "dragDropEnabled": true,
+                "shadow": true
+            }
+        ],
+        "security": {
+            "csp": null
+        }
+    },
+    "bundle": {
+        "active": true,
+        "targets": "all",
+        "icon": ["icons/icon.ico"]
+    }
+}

@@ -1,0 +1,20 @@
+{
+  "app": {
+    "windows": [{
+      "title": "Endfield Studio",
+      "width": 1360, "height": 860,
+      "minWidth": 980, "minHeight": 640,
+      "decorations": true,
+      "dragDropEnabled": true,
+      "resizable": true
+    }]
+  },
+  "bundle": {
+    "targets": ["app"],
+    "icon": ["icons/icon.png"],
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "bundleVersion": "2026.12.14"
+    }
+  }
+}

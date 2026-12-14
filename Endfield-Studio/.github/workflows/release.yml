@@ -1,0 +1,125 @@
+name: Release Build
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Optional release tag (defaults to v<APP_VERSION>)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build & Publish Release (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: |
+            apps/studio-desktop/pnpm-lock.yaml
+            apps/studio-installer/pnpm-lock.yaml
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Tauri Rust artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            apps/studio-desktop/src-tauri
+            apps/studio-installer/src-tauri
+          shared-key: studio-desktop-windows-x64
+
+      - name: Install frontend dependencies
+        shell: pwsh
+        working-directory: apps/studio-desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend gate (typecheck)
+        shell: pwsh
+        working-directory: apps/studio-desktop
+        run: pnpm exec tsc --noEmit
+
+      - name: Build eff_mod_switcher.dll & run C++ unit tests
+        shell: cmd
+        run: plugins\eff-mod-switcher\build.bat
+
+      - name: Package Studio & Switcher release zips
+        shell: pwsh
+        run: |
+          $ver = (python -c "from studio.version import APP_VERSION; print(APP_VERSION)").Trim()
+          $pkg = (python -c "from studio.version import PACKAGE_NAME; print(PACKAGE_NAME)").Trim()
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } elseif ("${{ inputs.tag_name }}") { "${{ inputs.tag_name }}" } else { "v$ver" }
+          powershell -ExecutionPolicy Bypass -File packaging/build_tauri_release.ps1 -Version $ver -SkipPluginBuild -Zip
+          python scripts/smoke_backend.py dist/studio_backend.exe
+          if ($LASTEXITCODE -ne 0) { throw "backend smoke test failed" }
+          New-Item -ItemType Directory -Force release/switcher-pkg | Out-Null
+          Copy-Item plugins/eff-mod-switcher/bin/eff_mod_switcher.dll release/switcher-pkg/
+          Copy-Item plugins/eff-mod-switcher/README.md release/switcher-pkg/
+          Copy-Item -Recurse assets/character_icons release/switcher-pkg/eff_mod_switcher_icons
+          Compress-Archive -Path "release/switcher-pkg/*" -DestinationPath "release/eff-mod-switcher-v$ver-win64.zip" -Force
+          echo "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+          echo "STUDIO_ZIP=release/$pkg-v$ver-win64-tauri.zip" >> $env:GITHUB_ENV
+          echo "SWITCHER_ZIP=release/eff-mod-switcher-v$ver-win64.zip" >> $env:GITHUB_ENV
+          echo "INSTALLER_EXE=release/Endfield-Studio-Installer-v$ver-win64.exe" >> $env:GITHUB_ENV
+          python -m studio.core.changelog $tag --output release/RELEASE_NOTES.md
+
+      - name: Install custom installer dependencies
+        shell: pwsh
+        working-directory: apps/studio-installer
+        run: pnpm install --frozen-lockfile
+
+      - name: Build custom installer
+        shell: pwsh
+        working-directory: apps/studio-installer
+        run: pnpm run installer:build:only
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Endfield-Studio-${{ env.RELEASE_TAG }}-win64
+          path: |
+            ${{ env.STUDIO_ZIP }}
+            ${{ env.SWITCHER_ZIP }}
+            ${{ env.INSTALLER_EXE }}
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          body_path: release/RELEASE_NOTES.md
+          files: |
+            ${{ env.STUDIO_ZIP }}
+            ${{ env.SWITCHER_ZIP }}
+            ${{ env.INSTALLER_EXE }}

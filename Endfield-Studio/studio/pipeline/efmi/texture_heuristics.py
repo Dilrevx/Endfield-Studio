@@ -1,0 +1,730 @@
+"""Texture format and semantic classification heuristics for EFMI resources."""
+from __future__ import annotations
+
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+import numpy as np
+
+from studio.paths import data_root
+from studio.pipeline.efmi.model import ResourceDef
+from studio.pipeline.efmi.texture_pixels import DIFF_RAMP_MAX_DARK_ALPHA
+from studio.pipeline.efmi.texture_pixels import DIFF_RAMP_MAX_HEIGHT
+from studio.pipeline.efmi.texture_pixels import DIFF_RAMP_MIN_LIT_ALPHA
+from studio.pipeline.efmi.texture_pixels import DIFF_RAMP_MIN_WIDTH
+from studio.pipeline.efmi.texture_pixels import GRAY_CHANNEL_SPREAD
+from studio.pipeline.efmi.texture_pixels import GRAY_FRACTION
+from studio.pipeline.efmi.texture_pixels import NORMAL_DISK_FRACTION
+from studio.pipeline.efmi.texture_pixels import NORMAL_MAX_RADIUS
+
+# Official Endfield texture suffix taxonomy, mined from inputs/eff-character-sources .mat files.
+_OFFICIAL_SUFFIX_RE = re.compile(r'_(RD|RS|HN|MRO|SDF|ST|D|N|P|E|M)(?:_\d+)?$')
+_COMPOUND_MASK_RE = re.compile(r'_(cm|hl|sw)_M(?:_\d+)?$')
+_OFFICIAL_SUFFIX_ROLES = {
+    'RD': 'DiffRamp',
+    'RS': 'SpecRamp',
+    'HN': 'NormalMap',
+    'MRO': 'MRO',
+    'SDF': 'SDFLightmap',
+    'ST': 'OutlineMask',
+    'D': 'Diffuse',
+    'N': 'NormalMap',
+    'P': 'LightMap',
+    'E': 'Emissive',
+}
+_COMPOUND_MASK_ROLES = {
+    'cm': 'SDFMask',
+    'hl': 'Highlight',
+    'sw': 'HairBrowMask',
+}
+_SOF_MARKERS = frozenset({
+    0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+    0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+})
+
+
+def official_suffix_role(name: str) -> str | None:
+    """Classify a texture stem/resource name by the official Endfield suffix system."""
+    stem = name.replace('\\', '/').rsplit('/', 1)[-1]
+    for ext in ('.dds', '.png', '.jpg', '.jpeg', '.tga', '.tex'):
+        if stem.lower().endswith(ext):
+            stem = stem[:-len(ext)]
+    if not stem:
+        return None
+    comp = _COMPOUND_MASK_RE.search(stem)
+    if comp:
+        return _COMPOUND_MASK_ROLES[comp.group(1)]
+    m = _OFFICIAL_SUFFIX_RE.search(stem)
+    if not m:
+        return None
+    suffix = m.group(1)
+    if suffix == 'D' and '_lut' in stem.lower():
+        return 'ShadowLut'
+    return _OFFICIAL_SUFFIX_ROLES.get(suffix)
+
+
+def _jpeg_dims(data: bytes) -> tuple[int, int]:
+    """Extract ``(width, height)`` from JPEG header segments."""
+    if len(data) < 4 or data[:2] != b'\xff\xd8':
+        return 0, 0
+    idx = 2
+    n = len(data)
+    while idx + 1 < n:
+        if data[idx] != 0xFF:
+            idx += 1
+            continue
+        while idx < n and data[idx] == 0xFF:
+            idx += 1
+        if idx >= n:
+            break
+        marker = data[idx]
+        idx += 1
+        if marker in (0x01, 0xD8) or 0xD0 <= marker <= 0xD7:
+            continue
+        if marker in (0xD9, 0xDA):
+            break
+        if idx + 2 > n:
+            break
+        seg_len = int.from_bytes(data[idx:idx + 2], 'big')
+        if seg_len < 2 or idx + seg_len > n:
+            break
+        if marker in _SOF_MARKERS and seg_len >= 7:
+            h = int.from_bytes(data[idx + 3:idx + 5], 'big')
+            w = int.from_bytes(data[idx + 5:idx + 7], 'big')
+            return w, h
+        idx += seg_len
+    return 0, 0
+
+
+class TextureKindInference:
+    """Stateful texture classifier with per-parse texconv/statistics caches."""
+
+    def __init__(self, root: Path, resources: dict[str, ResourceDef]):
+        self.root = Path(root)
+        self.resources = resources
+        self._texconv_bin: list[Path | None] = []
+        self._srgb_stats_cache: dict[
+            str, tuple[float, float, float, float] | None
+        ] = {}
+        self._pixels_cache: dict[str, tuple[int, int, np.ndarray] | None] = {}
+        # Mod-wide dominant ``ps-tN`` DXGI format hints, filled by the parser
+        # after construction; used as a fallback when a binding site carries
+        # no explicit ``->Format`` guard of its own.
+        self.slot_format_hints: dict[str, str] = {}
+
+    def dds_dims(self, path: Path) -> tuple[int, int]:
+        """Read ``(width, height)`` from DDS, PNG, or JPEG headers without PIL."""
+        try:
+            with path.open('rb') as stream:
+                hdr = stream.read(65536)
+            if len(hdr) >= 20 and hdr[:4] == b'DDS ':
+                h = int.from_bytes(hdr[12:16], 'little')
+                w = int.from_bytes(hdr[16:20], 'little')
+                return w, h
+            if (
+                len(hdr) >= 24
+                and hdr[:8] == b'\x89PNG\r\n\x1a\n'
+                and hdr[12:16] == b'IHDR'
+            ):
+                w = int.from_bytes(hdr[16:20], 'big')
+                h = int.from_bytes(hdr[20:24], 'big')
+                return w, h
+            if len(hdr) >= 4 and hdr[:2] == b'\xff\xd8':
+                return _jpeg_dims(hdr)
+        except OSError:
+            pass
+        return 0, 0
+
+    def _get_texconv(self) -> Path | None:
+        if not self._texconv_bin:
+            found: Path | None = None
+            try:
+                from studio.deps.resolver import DependencyResolver
+
+                td = DependencyResolver(
+                    data_root(),
+                    interactive=False,
+                    assume_yes=False,
+                    allow_download=False,
+                ).find_eff_native_tools()
+                if td and (td / 'nativepack' / 'texconv.exe').is_file():
+                    found = (td / 'nativepack' / 'texconv.exe').resolve()
+            except (ImportError, OSError, RuntimeError, ValueError):
+                found = None
+            self._texconv_bin.append(found)
+        return self._texconv_bin[0]
+
+    def sample_dds_rgb_stats(
+        self, path: Path
+    ) -> tuple[float, float, float, float] | None:
+        """Return ``(rgb_mean_max, nonzero_ratio, alpha_mean, trans_alpha_ratio)``.
+
+        ``rgb_mean_max`` and ``nonzero_ratio`` are computed over opaque texels
+        (``alpha > 16/255``) so unpadded Substance Painter / cutout UV sheets
+        with transparent ``RGBA=(0,0,0,0)`` backgrounds are never misclassified
+        as dark ``Emissive`` maps.
+        """
+        key = str(path)
+        if key in self._srgb_stats_cache:
+            return self._srgb_stats_cache[key]
+        res_stats: tuple[float, float, float, float] | None = None
+        tc = self._get_texconv()
+        if tc is not None and path.is_file():
+            try:
+                with tempfile.TemporaryDirectory() as td:
+                    subprocess.run(
+                        [
+                            str(tc),
+                            '-ft', 'dds',
+                            '-f', 'R8G8B8A8_UNORM',
+                            '-dx10',
+                            '-m', '1',
+                            '-w', '32',
+                            '-h', '32',
+                            '-y',
+                            '-nologo',
+                            '-o', td,
+                            str(path),
+                        ],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=15,
+                        check=False,
+                    )
+                    out_dds = Path(td) / (path.stem + '.dds')
+                    if out_dds.is_file():
+                        raw = out_dds.read_bytes()
+                        if (
+                            len(raw) >= 148 + 32 * 32 * 4
+                            and raw[:4] == b'DDS '
+                        ):
+                            hdr_len = 148 if raw[84:88] == b'DX10' else 128
+                            im = (
+                                np.frombuffer(
+                                    raw[hdr_len:hdr_len + 32 * 32 * 4],
+                                    dtype=np.uint8,
+                                )
+                                .reshape((32, 32, 4))
+                                .astype(np.float32)
+                                / 255.0
+                            )
+                            rgb = im[..., :3]
+                            alpha = im[..., 3]
+                            opaque_mask = alpha > (16.0 / 255.0)
+                            if np.any(opaque_mask):
+                                opaque_rgb = rgb[opaque_mask]
+                                rgb_mean_max = float(
+                                    opaque_rgb.mean(axis=0).max()
+                                )
+                                nonzero_ratio = float(
+                                    (opaque_rgb.max(axis=-1) > 0.02).mean()
+                                )
+                            else:
+                                rgb_mean_max = float(
+                                    rgb.mean(axis=(0, 1)).max()
+                                )
+                                nonzero_ratio = float(
+                                    (rgb.max(axis=-1) > 0.02).mean()
+                                )
+                            alpha_mean = float(alpha.mean())
+                            trans_alpha_ratio = float((alpha < 0.05).mean())
+                            res_stats = (
+                                rgb_mean_max,
+                                nonzero_ratio,
+                                alpha_mean,
+                                trans_alpha_ratio,
+                            )
+            except (OSError, subprocess.SubprocessError, ValueError):
+                res_stats = None
+        self._srgb_stats_cache[key] = res_stats
+        return res_stats
+
+    def sample_dds_pixels(
+        self, path: Path
+    ) -> tuple[int, int, np.ndarray] | None:
+        """Decode a DDS to a 32x32 RGBA uint8 probe ``(orig_width, orig_height, pixels)``."""
+        key = str(path)
+        if key in self._pixels_cache:
+            return self._pixels_cache[key]
+        result: tuple[int, int, np.ndarray] | None = None
+        tc = self._get_texconv()
+        if tc is not None and path.is_file():
+            try:
+                with path.open('rb') as stream:
+                    hdr = stream.read(148)
+            except OSError:
+                hdr = b''
+            if len(hdr) >= 128 and hdr[:4] == b'DDS ':
+                orig_w = int.from_bytes(hdr[16:20], 'little')
+                orig_h = int.from_bytes(hdr[12:16], 'little')
+                try:
+                    with tempfile.TemporaryDirectory() as td:
+                        subprocess.run(
+                            [
+                                str(tc),
+                                '-ft', 'dds',
+                                '-f', 'R8G8B8A8_UNORM',
+                                '-dx10',
+                                '-m', '1',
+                                '-w', '32',
+                                '-h', '32',
+                                '-y',
+                                '-nologo',
+                                '-o', td,
+                                str(path),
+                            ],
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                            timeout=15,
+                            check=False,
+                        )
+                        out_dds = Path(td) / (path.stem + '.dds')
+                        if out_dds.is_file():
+                            raw = out_dds.read_bytes()
+                            hdr_len = 148 if raw[84:88] == b'DX10' else 128
+                            if (
+                                len(raw) >= hdr_len + 32 * 32 * 4
+                                and raw[:4] == b'DDS '
+                            ):
+                                px = (
+                                    np.frombuffer(
+                                        raw[hdr_len:hdr_len + 32 * 32 * 4],
+                                        dtype=np.uint8,
+                                    )
+                                    .reshape((32, 32, 4))
+                                    .copy()
+                                )
+                                result = (orig_w, orig_h, px)
+                except (OSError, subprocess.SubprocessError, ValueError):
+                    result = None
+        self._pixels_cache[key] = result
+        return result
+
+    def _classify_linear_dds(self, fpath: Path | None) -> str:
+        """Arbitrate roles inside non-sRGB (linear) containers."""
+        if fpath is None or not fpath.is_file() or fpath.suffix.lower() != '.dds':
+            return 'LightMap'
+        probe = self.sample_dds_pixels(fpath)
+        if probe is None:
+            return 'LightMap'
+        orig_w, orig_h, px = probe
+        if orig_w >= DIFF_RAMP_MIN_WIDTH and orig_h <= DIFF_RAMP_MAX_HEIGHT:
+            row = px[px.shape[0] // 2]
+            if (
+                int(row[0, 3]) <= DIFF_RAMP_MAX_DARK_ALPHA
+                and int(row[-1, 3]) >= DIFF_RAMP_MIN_LIT_ALPHA
+            ):
+                return 'DiffRamp'
+        red = px[:, :, 0].astype(np.int32).ravel()
+        green = px[:, :, 1].astype(np.int32).ravel()
+        blue = px[:, :, 2].astype(np.int32).ravel()
+        samples = len(red)
+        spread = np.maximum.reduce([red, green, blue]) - np.minimum.reduce(
+            [red, green, blue]
+        )
+        gray = int(np.sum(spread <= GRAY_CHANNEL_SPREAD))
+        filler = ((red <= 5) & (green <= 5)) | ((red >= 250) & (green >= 250))
+        used = int(np.sum(~filler))
+        if used:
+            nx = red[~filler] / 127.5 - 1.0
+            ny = green[~filler] / 127.5 - 1.0
+            radius = np.hypot(nx, ny)
+            in_disk = radius <= 1.02
+            n_in = int(np.sum(in_disk))
+            # Tangent-space normals cluster around encoded xy zero, so the
+            # used texels' red/green means must sit near 0.5.  Packed
+            # lightmaps in linear BC7 containers (Endfield object-system
+            # mods) instead pin one or both channels near full intensity,
+            # which otherwise fakes an in-disk normal distribution.
+            red_mean = float(np.mean(red[~filler])) / 255.0
+            green_mean = float(np.mean(green[~filler])) / 255.0
+            means_plausible = (
+                abs(red_mean - 0.5) <= 0.2 and abs(green_mean - 0.5) <= 0.2
+            )
+            if (
+                means_plausible
+                and n_in > 0
+                and n_in >= NORMAL_DISK_FRACTION * used
+                and float(radius[in_disk].mean()) <= NORMAL_MAX_RADIUS
+                and gray < GRAY_FRACTION * samples
+            ):
+                return 'NormalMap'
+        if gray >= GRAY_FRACTION * samples:
+            return 'Mask'
+        return 'LightMap'
+
+    def _classify_srgb_dds(self, fpath: Path) -> str | None:
+        """Separate Endfield BC7-sRGB ``_BaseMap`` from opaque dark ``_EmissionMap``."""
+        low_fn = fpath.name.lower()
+        if '9750205d' in low_fn:
+            return None
+        if fpath.is_file() and fpath.suffix.lower() == '.dds':
+            stats = self.sample_dds_rgb_stats(fpath)
+            if stats is not None:
+                rgb_mean_max, nonzero_ratio, alpha_mean, trans_ratio = stats
+                if (
+                    alpha_mean > 0.5
+                    and rgb_mean_max < 0.03
+                    and nonzero_ratio < 0.12
+                ):
+                    return 'Emissive'
+                if trans_ratio > 0.5 and 't=' in low_fn:
+                    if self._matches_emotion_atlas(fpath):
+                        return 'EmotionMap'
+                    # Multi-component hash-dump sRGB textures that are mostly
+                    # transparent cannot be opaque character albedos or single-
+                    # component iris diffuses; avoid polluting ``_BaseMap``.
+                    comp_m = re.search(r'components-([\d-]+)', low_fn)
+                    if comp_m and len(comp_m.group(1).split('-')) >= 2:
+                        return 'DecalOverlay'
+        return 'Diffuse'
+
+    def _matches_emotion_atlas(self, fpath: Path) -> bool:
+        """Return True when ``fpath`` structurally matches an official emotion atlas."""
+        probes = _official_emotion_atlas_probes(texconv=self._get_texconv())
+        if not probes:
+            return False
+        sample = self.sample_dds_pixels(fpath)
+        if sample is None:
+            return False
+        _w, _h, px = sample
+        arr = px.astype(np.float32) / 255.0
+        lum, alpha = _probe_arrays(arr)
+        lum_flip = lum[::-1, :]
+        alpha_flip = alpha[::-1, :]
+        for ref_lum, ref_alpha in probes:
+            alp_score = max(_ncc(alpha, ref_alpha), _ncc(alpha_flip, ref_alpha))
+            lum_score = max(_ncc(lum, ref_lum), _ncc(lum_flip, ref_lum))
+            if alp_score >= 0.45 or (alp_score >= 0.25 and lum_score >= 0.45):
+                return True
+        return False
+
+    def infer_texture_kind(
+        self, resource_name: str, format_hint: str | None = None
+    ) -> str | None:
+        """Infer the semantic texture kind for ``resource_name``."""
+        low = resource_name.lower()
+        if any(
+            tok in low
+            for tok in (
+                'backup',
+                'saved',
+                'slotbackup',
+                'togglepanel',
+                'linogui',
+                'slothover',
+                'background',
+                'button',
+                '9750205d',
+            )
+        ):
+            return None
+        res_obj = self.resources.get(resource_name)
+        fname0 = (res_obj.normalized_filename or '') if res_obj else ''
+        for candidate in (resource_name, fname0):
+            role = official_suffix_role(candidate)
+            if role:
+                return role
+
+        fname = fname0.lower()
+        stem_low = Path(fname).stem if fname else ''
+
+        if 'fxmap' in low or 'cutout' in low or 'fxmap' in stem_low:
+            return 'FXMap'
+        if 'highlight' in low or 'highlight' in stem_low:
+            return 'HighLightMap'
+        if 'rainmap' in low or 'rainmap' in stem_low:
+            return 'Rainmap'
+        if (
+            any(
+                tok in low
+                for tok in (
+                    'noemission',
+                    'emissive',
+                    'emission',
+                    'glowmap',
+                    'glow',
+                )
+            )
+            or stem_low in ('glow', 'glowmap', 'emissive', 'emission')
+            or stem_low.endswith(('_glow', '-glow', '_emissive', '-emissive'))
+            or bool(re.fullmatch(r'\d+g\d*', stem_low))
+        ):
+            return 'Emissive'
+        fpath = (
+            (self.root / res_obj.normalized_filename)
+            if (res_obj and res_obj.normalized_filename)
+            else None
+        )
+        if (
+            'diffuse' in low
+            or 'albedo' in low
+            or low.endswith(('_d', '-d', '_d1', '_d2'))
+        ):
+            return 'Diffuse'
+        if 'normal' in low or low.endswith(('_n', '-n', '_n1', '_n2', '_hn')):
+            return 'NormalMap'
+        if stem_low == 'sn' or stem_low.endswith(('_sn', '-sn')):
+            is_srgb_dds = False
+            if fpath and fpath.is_file() and fpath.suffix.lower() == '.dds':
+                try:
+                    with fpath.open('rb') as stream:
+                        hdr = stream.read(148)
+                    if (
+                        len(hdr) >= 148
+                        and hdr[:4] == b'DDS '
+                        and hdr[84:88] == b'DX10'
+                        and int.from_bytes(hdr[128:132], 'little')
+                        in (29, 72, 75, 78, 91, 99)
+                    ):
+                        is_srgb_dds = True
+                except OSError:
+                    pass
+            if not is_srgb_dds:
+                return 'SplitNormalMap'
+        if (
+            'lightmap' in low
+            or low.endswith(('_l', '_p', '_mor', '-mor', '_m1', '_m2'))
+            or stem_low == 'tm'
+            or stem_low.endswith(('_tm', '-tm'))
+        ):
+            return 'LightMap'
+        if 'ramp' in low or 'ramp' in stem_low:
+            return 'DiffRamp'
+        if 'mask' in low:
+            if (
+                any(tok in fname for tok in ('bc7_linear', 'bc7-linear'))
+                and 'hair_mask' not in low
+            ):
+                return 'LightMap'
+            return 'Mask'
+        if format_hint:
+            fh = format_hint.upper()
+            if 'SRGB' in fh:
+                return self._classify_srgb_dds(fpath) if fpath else 'Diffuse'
+            if 'BC5_' in fh:
+                return 'NormalMap'
+            if 'BC7_UNORM' in fh:
+                return self._classify_linear_dds(fpath)
+        if fname:
+            if any(
+                bad in fname
+                for bad in (
+                    'togglepanel',
+                    'slothover',
+                    '/res/',
+                    'background',
+                    'button',
+                    'logo',
+                )
+            ):
+                return None
+            if any(
+                tok in fname
+                for tok in ('albedo', '_d.dds', '-d.dds', 'diffuse', 'skin.dds')
+            ):
+                return 'Diffuse'
+            if any(
+                tok in fname
+                for tok in (
+                    'bc7-srgb',
+                    'bc7_srgb',
+                    'bc3-srgb',
+                    'bc3_srgb',
+                    'bc1-srgb',
+                )
+            ):
+                return self._classify_srgb_dds(fpath) if fpath else 'Diffuse'
+            if any(
+                tok in fname
+                for tok in (
+                    'bc5-linear',
+                    'bc5_linear',
+                    'bc5-unorm',
+                    'bc5_unorm',
+                    'normal',
+                    '_n.dds',
+                    '-n.dds',
+                    '_hn.dds',
+                )
+            ):
+                return 'NormalMap'
+            if any(
+                tok in fname
+                for tok in (
+                    'bc7-linear',
+                    'bc7_linear',
+                    'lightmap',
+                    '_mor.dds',
+                    '_p.dds',
+                    '_l.dds',
+                )
+            ):
+                comp_m = re.search(r'components-([\d-]+)', fname)
+                if comp_m and len(comp_m.group(1).split('-')) >= 4:
+                    return None
+                return self._classify_linear_dds(fpath)
+            if fpath and fpath.is_file() and fpath.suffix.lower() == '.dds':
+                try:
+                    with fpath.open('rb') as stream:
+                        hdr = stream.read(148)
+                    if len(hdr) >= 128 and hdr[:4] == b'DDS ':
+                        fourcc = hdr[84:88]
+                        if fourcc in (b'ATI2', b'BC5U', b'BC5S'):
+                            return 'NormalMap'
+                        if fourcc in (b'DXT1', b'DXT3', b'DXT5'):
+                            return self._classify_srgb_dds(fpath)
+                        if fourcc == b'DX10' and len(hdr) >= 148:
+                            dxgi_fmt = int.from_bytes(hdr[128:132], 'little')
+                            if dxgi_fmt in (28, 29, 71, 72, 74, 75, 77, 78, 87, 91, 99):
+                                return self._classify_srgb_dds(fpath)
+                            if dxgi_fmt in (83, 84):
+                                return 'NormalMap'
+                            if dxgi_fmt == 98:
+                                comp_m = re.search(
+                                    r'components-([\d-]+)', fname
+                                )
+                                if not (
+                                    comp_m
+                                    and len(comp_m.group(1).split('-')) >= 4
+                                ):
+                                    return self._classify_linear_dds(fpath)
+                except OSError:
+                    pass
+        return None
+
+# ---------------------------------------------------------------------------
+# Lightweight official emotion-atlas probe for hash-unknown transparent sRGB
+# replacements (e.g. edited emotion decal atlases whose runtime hash differs
+# from the per-character source package).  Only unique ``*emotion_atlas*.png``
+# templates are decoded (typically a single file across all official packages),
+# and DDS probes are compared in both normal and vertically-flipped orientations
+# because D3D11 DDS rows are top-down while Unity-extracted PNGs are bottom-up.
+# ---------------------------------------------------------------------------
+
+_EMOTION_PROBE_CACHE: tuple[
+    tuple[tuple[str, int, int], ...], list[tuple[np.ndarray, np.ndarray]]
+] | None = None
+
+
+def _probe_arrays(arr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    lum = arr[..., :3].astype(np.float64).mean(axis=-1)
+    alpha = arr[..., 3].astype(np.float64)
+    return lum, alpha
+
+
+def _ncc(x: np.ndarray, y: np.ndarray) -> float:
+    xf = x.ravel() - float(x.mean())
+    yf = y.ravel() - float(y.mean())
+    nx = float(np.linalg.norm(xf))
+    ny = float(np.linalg.norm(yf))
+    if nx < 1e-9 or ny < 1e-9:
+        return 0.0
+    return float(np.dot(xf, yf) / (nx * ny))
+
+
+def _png_probe_arrays(
+    path: Path, size: int = 32, texconv: Path | None = None
+) -> tuple[np.ndarray, np.ndarray] | None:
+    try:
+        from PIL import Image
+
+        with Image.open(path) as raw_im:
+            im = raw_im.convert('RGBA').resize((size, size), Image.BILINEAR)
+            arr = np.array(im, dtype=np.float32) / 255.0
+        return _probe_arrays(arr)
+    except ImportError:
+        pass
+    except (OSError, ValueError):
+        return None
+    if texconv is None or not path.is_file():
+        return None
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            subprocess.run(
+                [
+                    str(texconv),
+                    '-ft', 'dds',
+                    '-f', 'R8G8B8A8_UNORM',
+                    '-dx10',
+                    '-m', '1',
+                    '-w', str(size),
+                    '-h', str(size),
+                    '-y',
+                    '-nologo',
+                    '-o', td,
+                    str(path),
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+                check=False,
+            )
+            out_dds = Path(td) / (path.stem + '.dds')
+            if out_dds.is_file():
+                raw = out_dds.read_bytes()
+                if len(raw) >= 128 and raw[:4] == b'DDS ':
+                    hdr_len = 148 if raw[84:88] == b'DX10' else 128
+                    need = size * size * 4
+                    if len(raw) >= hdr_len + need:
+                        arr = (
+                            np.frombuffer(
+                                raw[hdr_len:hdr_len + need], dtype=np.uint8
+                            )
+                            .reshape((size, size, 4))
+                            .astype(np.float32)
+                            / 255.0
+                        )
+                        return _probe_arrays(arr)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return None
+
+
+def _official_emotion_atlas_probes(
+    sources_dir: Path | None = None,
+    texconv: Path | None = None,
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Return cached 32x32 ``(lum, alpha)`` probes for unique official emotion atlases."""
+    global _EMOTION_PROBE_CACHE
+    use_default = sources_dir is None
+    base_dir = (
+        (data_root() / 'inputs' / 'eff-character-sources')
+        if use_default
+        else Path(sources_dir)
+    )
+    if not base_dir.is_dir():
+        return []
+    unique_files: dict[str, Path] = {}
+    snapshot: list[tuple[str, int, int]] = []
+    for pkg in sorted(base_dir.iterdir()):
+        tex_dir = pkg / 'textures'
+        if not pkg.is_dir() or not tex_dir.is_dir():
+            continue
+        for png in sorted(tex_dir.glob('*emotion_atlas*.png')):
+            key = png.name.casefold()
+            if key in unique_files:
+                continue
+            try:
+                st = png.stat()
+            except OSError:
+                continue
+            unique_files[key] = png
+            snapshot.append((key, st.st_mtime_ns, st.st_size))
+    snap_tuple = tuple(snapshot)
+    if (
+        use_default
+        and _EMOTION_PROBE_CACHE is not None
+        and _EMOTION_PROBE_CACHE[0] == snap_tuple
+    ):
+        return _EMOTION_PROBE_CACHE[1]
+    probes: list[tuple[np.ndarray, np.ndarray]] = []
+    for png in unique_files.values():
+        arrays = _png_probe_arrays(png, texconv=texconv)
+        if arrays is not None:
+            probes.append(arrays)
+    if use_default:
+        _EMOTION_PROBE_CACHE = (snap_tuple, probes)
+    return probes

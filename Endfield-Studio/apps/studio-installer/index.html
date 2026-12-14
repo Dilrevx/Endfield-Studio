@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN" data-studio-theme="dark" data-studio-radius="soft">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Endfield Studio Installer</title>
+    <script>
+      try {
+        const saved = localStorage.getItem('endfield.studio.installer.theme')
+        const dark =
+          saved === 'light'
+            ? false
+            : saved === 'dark'
+              ? true
+              : !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.dataset.studioTheme = dark ? 'dark' : 'light'
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

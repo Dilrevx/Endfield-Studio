@@ -1,0 +1,346 @@
+.rain-play {
+  --ink: #f8f1e6;
+  --peach: #ffcd99;
+  --veil: #ffffff16;
+  --outline: #ffffff23;
+  --quiet: #bab9c3;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #1c1c26;
+  color: var(--ink);
+  font:
+    14px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+}
+.rain-play * {
+  box-sizing: border-box;
+}
+.rain-play
+  :is(
+    header,
+    .rp-title,
+    .rp-status,
+    .rp-buttons,
+    .rp-story,
+    .rp-actions,
+    .rp-choices,
+    .rp-caption,
+    .rp-shortcuts,
+    .rp-footer,
+    form,
+    button
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rain-play button {
+  font: inherit;
+  cursor: pointer;
+  min-height: 34px;
+  justify-content: center;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  background: none;
+  color: inherit;
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.rain-play button svg {
+  flex: none;
+}
+.rain-play button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.rain-play button:hover:enabled,
+.rain-play button[aria-pressed='true'] {
+  background: var(--veil);
+  color: var(--peach);
+}
+.rain-play :is(button, textarea, input):focus-visible {
+  outline: 2px solid var(--peach);
+  outline-offset: 2px;
+}
+.rain-play .rp-back svg {
+  transform: rotate(180deg);
+}
+.rain-play header {
+  padding: 10px clamp(12px, 2vw, 32px);
+  background: #1b1c26;
+}
+.rain-play strong {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.rain-play .rp-status {
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--quiet);
+  gap: 6px;
+}
+.rain-play .rp-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: #8ae0b9;
+  border-radius: 50%;
+}
+.rain-play .rp-status[data-on='preview']::before {
+  background: var(--peach);
+}
+.rain-play .rp-status[data-on='restored']::before {
+  background: var(--quiet);
+}
+.rain-play .rp-space {
+  flex: 1;
+}
+.rain-play .rp-scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.rain-play canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.rain-play .rp-scene[data-grab='true'] canvas {
+  cursor: grabbing !important;
+}
+.rain-play [role='alert'] {
+  position: absolute;
+  inset: 40% 0;
+  text-align: center;
+}
+.rain-play .rp-controls {
+  background: linear-gradient(175deg, #2d262d, #1b1d27 65%);
+  padding: 10px clamp(12px, 2vw, 32px) 9px;
+  border-top: 1px solid var(--outline);
+}
+.rain-play :is(.rp-story, .rp-actions, .rp-note) {
+  max-width: 1150px;
+  margin: auto;
+}
+.rain-play .rp-story {
+  justify-content: space-between;
+  margin-bottom: 13px;
+  gap: 10px;
+}
+.rain-play .rp-story button {
+  border-color: var(--outline);
+  font-size: 13px;
+}
+.rain-play .rp-caption {
+  justify-content: center;
+  gap: 14px;
+  min-height: 44px;
+  font-size: clamp(15px, 1.55vw, 19px);
+  letter-spacing: 0.035em;
+}
+.rain-play .rp-caption b {
+  font-weight: 600;
+  flex: none;
+  color: var(--peach);
+  font-size: 14px;
+}
+.rain-play .rp-actions {
+  gap: 18px;
+}
+.rain-play :is(form, .rp-choices) {
+  flex: 1;
+  min-width: 0;
+}
+.rain-play .rp-choices button {
+  border-color: var(--outline);
+  background: #ffffff0b;
+  flex: 1;
+  height: 47px;
+  font-weight: 500;
+}
+.rain-play .rp-choices svg {
+  color: var(--peach);
+}
+.rain-play .rp-choices button[aria-pressed='true'],
+.rain-play .rp-save,
+.rain-play form button:enabled {
+  background: var(--peach);
+  color: #462c23;
+}
+.rain-play .rp-choices button[aria-pressed='true'] svg {
+  color: inherit;
+}
+.rain-play .rp-choices button[data-preview='true'] {
+  background: #4b3836;
+  color: var(--peach);
+  border-color: var(--peach);
+}
+.rain-play form,
+.rain-play textarea {
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  padding: 5px;
+  background: #12151ea8;
+}
+.rain-play form:focus-within {
+  border-color: var(--peach);
+}
+.rain-play form button {
+  height: 35px;
+  width: 35px;
+  background: var(--veil);
+}
+.rain-play form input {
+  flex: 1;
+  min-width: 0;
+  background: none !important;
+  border: 0 !important;
+  color: var(--ink);
+  padding: 5px 9px;
+  font: inherit;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.rain-play form input::placeholder {
+  color: var(--quiet);
+  opacity: 0.85;
+}
+.rain-play .rp-note {
+  font-size: 12px;
+  color: var(--quiet);
+  text-align: center;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.rain-play dialog {
+  background: #24252f;
+  color: var(--ink);
+  width: min(550px, 93%);
+  max-height: 92%;
+  padding: 22px 24px;
+  border: 1px solid var(--outline);
+  border-radius: 18px;
+  box-shadow: 0 16px 64px #100e1d80;
+}
+.rain-play dialog::backdrop {
+  background: #171c3188;
+  backdrop-filter: blur(5px);
+}
+.rain-play .rp-title {
+  justify-content: space-between;
+}
+.rain-play dialog p {
+  color: var(--quiet);
+  font-size: 13px;
+  margin: 12px 0;
+}
+.rain-play textarea {
+  resize: vertical;
+  min-height: 54px;
+  color: inherit;
+  font: inherit;
+  padding: 12px;
+  width: 100%;
+}
+.rain-play .rp-shortcuts {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.rain-play .rp-shortcuts button {
+  border-color: var(--outline);
+  font-size: 12px;
+  min-height: 28px;
+  padding: 4px 9px;
+}
+.rain-play dialog [role='status'] {
+  overflow-wrap: anywhere;
+  color: var(--peach);
+}
+.rain-play [role='status'][data-error='true'] {
+  color: #ffac9f;
+}
+.rain-play .rp-footer {
+  margin-top: 18px;
+  border-top: 1px solid var(--outline);
+  padding-top: 14px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 850px) {
+  .rain-play .rp-actions {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 10px;
+  }
+  .rain-play .rp-status {
+    margin: 0;
+  }
+  .rain-play header {
+    gap: 6px;
+  }
+  .rain-play .rp-story {
+    margin-bottom: 8px;
+  }
+  .rain-play .rp-caption {
+    font-size: 15px;
+    gap: 7px;
+  }
+}
+@media (max-width: 580px) {
+  .rain-play header {
+    padding: 6px 10px;
+    flex-wrap: wrap;
+  }
+  .rain-play header button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .rain-play .rp-status {
+    display: none;
+  }
+  .rain-play .rp-scene {
+    max-height: 110vw;
+  }
+  .rain-play {
+    justify-content: center;
+  }
+  .rain-play .rp-story {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .rain-play .rp-caption {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    min-height: 24px;
+  }
+  .rain-play .rp-choices button {
+    padding: 4px 5px;
+    height: 41px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .rain-play .rp-note {
+    font-size: 11px;
+  }
+  .rain-play .rp-footer button {
+    font-size: 12px;
+    padding: 4px 6px;
+  }
+}
+
+.rain-play .rp-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--peach);
+  background: radial-gradient(ellipse at top, #435164, #202331);
+}

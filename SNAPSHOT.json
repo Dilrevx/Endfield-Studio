@@ -1,0 +1,44 @@
+{
+  "created_at": "2026-12-15T04:02:11+08:00",
+  "git_head": "c5ec81a6c6a3716431eb29e329a490190af392da",
+  "git_branch": "feat/rain-eff-scene",
+  "changes": [
+    " M apps/studio-desktop/src/i18n/locales/en.json",
+    " M apps/studio-desktop/src/i18n/locales/zh-CN.json",
+    " M apps/studio-desktop/src/pages/viewer/RainPlay.tsx",
+    " M apps/studio-desktop/src/pages/viewer/rain.css",
+    " M apps/studio-desktop/src/viewer/cutscene/binding.ts",
+    " M apps/studio-desktop/src/viewer/rain/render.ts",
+    "?? apps/studio-desktop/scripts/export-rain.mjs",
+    "?? apps/studio-desktop/src/viewer/rain/cast.ts",
+    "?? apps/studio-desktop/src/viewer/rain/duet.ts",
+    "?? apps/studio-desktop/src/viewer/rain/ik.ts"
+  ],
+  "submodule_pins": [
+    "160000 33172690785ff92c27ef922cc8e155fea70547ac 0\treference/upstream/AnimeStudio",
+    "160000 4546c71673f0cac558b648031664753c22b85ea3 0\treference/upstream/Better-Endfield",
+    "160000 3b37032da41ce92444c28fadec87485ce847d7d8 0\treference/upstream/EFF",
+    "160000 26f06c95e4547697756855c4cbea22ab9e3bf132 0\treference/upstream/EFF-blender",
+    "160000 45e0ca07af9db81b0907c537c413d281db4f235b 0\treference/upstream/EFMI-Package",
+    "160000 b59d851db048a8544d7ae27003ceef2195584926 0\treference/upstream/EFMI-Tools",
+    "160000 45be554727cb3c79f07cffa810d60073c19f4b3d 0\treference/upstream/XXMITools"
+  ],
+  "trees": {
+    "data/work/warfarin-cache": {
+      "files": 200,
+      "bytes": 160636768
+    },
+    "Endfield-Studio/work/scene-check/work/warfarin-cache": {
+      "files": 19,
+      "bytes": 2960613
+    },
+    "Endfield-Studio/work/scene-native/work/warfarin-cache": {
+      "files": 6,
+      "bytes": 1245240
+    },
+    "Endfield-Studio": {
+      "files": 815,
+      "bytes": 24258932
+    }
+  }
+}

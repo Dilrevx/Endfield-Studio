@@ -1,0 +1,562 @@
+"""Initial TextureOverride component discovery."""
+from __future__ import annotations
+
+import re
+
+from studio.pipeline.efmi.model import ComponentDef, IniSection
+
+# Shader draw commands: the only INI keys that issue geometry.  A section
+# holding one draws in its own right; anything else only forwards through
+# ``run =``.
+DRAW_COMMANDS = frozenset({
+    'draw',
+    'drawauto',
+    'drawindexed',
+    'drawinstanced',
+    'drawindexedinstanced',
+    'drawindirect',
+})
+_DRAW_COMMAND_LINE_RE = re.compile(r'^\s*(\w+)\s*=', re.IGNORECASE)
+
+
+def is_draw_command_line(raw: str) -> bool:
+    """Return True when ``raw`` assigns to a draw command key (comments ignored)."""
+    match = _DRAW_COMMAND_LINE_RE.match(raw.partition(';')[0])
+    return match is not None and match.group(1).lower() in DRAW_COMMANDS
+
+
+# Draw commands whose operands defer the geometry to the intercepted call
+# instead of stating it: the caller's own draw is replayed.
+PASS_THROUGH_DRAW_RE = re.compile(
+    r'^(?:%s)\s*=\s*(?:from_caller|auto|INDEX_COUNT\b)'
+    % '|'.join(sorted(DRAW_COMMANDS, key=len, reverse=True)),
+    re.IGNORECASE,
+)
+
+
+def build_section_map(sections: list[IniSection]) -> dict[str, IniSection]:
+    """Index INI sections by name and namespace-qualified CommandList/CustomShader path."""
+    result: dict[str, IniSection] = {}
+    for section in sections:
+        result[section.name] = section
+        match = re.fullmatch(
+            r'(CommandList|CustomShader)([^\\]+)', section.name, re.I
+        )
+        if section.namespace and match:
+            qualified = '\\'.join((match[1], section.namespace, match[2]))
+            result[qualified.casefold()] = section
+    return result
+
+
+def resolve_section_name(
+    section_map: dict[str, IniSection], name: str
+) -> IniSection | None:
+    """Resolve a ``run =`` / ``ref`` target, including namespaced forms."""
+    sec = section_map.get(name)
+    if sec is not None:
+        return sec
+    ci = next(
+        (v for k, v in section_map.items() if k.casefold() == name.casefold()),
+        None,
+    )
+    if ci is not None:
+        return ci
+    if '\\' not in name:
+        return None
+    qualified = section_map.get(name.casefold())
+    if qualified is not None:
+        return qualified
+    parts = [p for p in name.split('\\') if p]
+    if len(parts) >= 2:
+        tail = parts[-1]
+        for candidate in ((parts[0] + tail), tail, ''.join(parts)):
+            sec = section_map.get(candidate)
+            if sec is not None:
+                return sec
+        matches = [
+            s
+            for key, s in section_map.items()
+            if '\\' not in key and key.lower().endswith(tail.lower())
+        ]
+        if len(matches) == 1:
+            return matches[0]
+    return None
+
+
+
+def _callback_is_texture_only(section, section_map) -> bool:
+    """Inspect ``Callback_Component_DrawCustom`` target for vanilla-geometry semantics.
+
+    Object-system mods (Tangtang-style) route every component through a shared
+    initialiser (``run = CommandList001``) so the override's own ``run`` lines
+    never reflect geometry intent. The real per-component draw behaviour lives
+    in the callback command list: when it only re-runs texture overrides or
+    emits ``drawindexed = INDEX_COUNT, FIRST_INDEX`` pass-through, the component
+    renders with vanilla geometry at runtime and the official mesh must stay
+    visible (texture overrides aside).
+    """
+    target = None
+    for raw in section.lines:
+        m = re.match(
+            r'commandlist\\efmiv1\\callback_component_drawcustom\s*=\s*ref\s+(\w+)',
+            raw.strip().casefold(),
+        )
+        if m:
+            target = m.group(1)
+            break
+    if target is None:
+        return False
+    cb_sec = resolve_section_name(section_map, target)
+    if cb_sec is None:
+        return False
+    saw_draw = False
+    saw_active = False
+    for raw in cb_sec.lines:
+        line = raw.partition(';')[0].strip().casefold()
+        if not line:
+            continue
+        saw_active = True
+        if re.match(r'^(?:handling|ib|vb\d+)\s*=', line):
+            return False
+        dm = re.match(r'^drawindexed\w*\s*=\s*(\S+)', line)
+        if dm:
+            first_tok = dm.group(1).rstrip(',')
+            if first_tok not in ('index_count', 'auto'):
+                return False
+            saw_draw = True
+            continue
+        rm = re.match(r'^(?:pre\s+|post\s+)?run\s*=\s*(\S+)', line)
+        if rm:
+            target_run = rm.group(1)
+            if (
+                target_run == r'commandlist\efmiv1\overridetextures'
+                or target_run.startswith('commandlist' + chr(92) + 'rabbitfx' + chr(92))
+                or target_run.startswith('commandlistbackuptextures')
+                or target_run.startswith('commandlistrestoretextures')
+                or target_run.startswith('commandlistsettextures')
+            ):
+                continue
+            # Any other nested run is opaque — treat as potential geometry.
+            return False
+    efmi_v1_component = re.fullmatch(
+        r'commandlist_draw_component\d+(?:_lod\d+)?', target.casefold()
+    ) is not None
+    if efmi_v1_component and not saw_draw:
+        # EFMIv1 per-component callbacks that neither bind geometry nor emit a
+        # pass-through draw rely on the entry point's own run chain.  When that
+        # chain skips the original (``handling = skip`` in the shared
+        # initialiser), the component renders nothing and the official mesh
+        # must be hidden rather than kept as texture-only passthrough.
+        return not _entry_suppresses_original(section, section_map)
+    if saw_active:
+        # The object-system API redraws the original through its own instance
+        # draw; texture-only or pass-through callbacks keep vanilla geometry.
+        return True
+    # An entirely empty callback draws nothing on its own.  Vanilla geometry
+    # only survives when the original draw still executes — i.e. no
+    # ``handling = skip`` anywhere in the entry point's run chain (e.g. the
+    # shared ``CommandList_Component_DrawInstances`` initialiser).  With the
+    # original suppressed the component renders nothing and must be hidden.
+    return not _entry_suppresses_original(section, section_map)
+
+
+def _entry_suppresses_original(section, section_map) -> bool:
+    """Return True when ``handling = skip`` suppresses the original draw.
+
+    The skip may live in the entry-point section itself or inside any
+    ``run =`` helper it invokes (object-system initialisers like
+    ``CommandList_Component_DrawInstances`` open with ``handling = skip``).
+    """
+    skip_re = re.compile(r'^handling\s*=\s*skip\b', re.IGNORECASE)
+    run_re = re.compile(r'^(?:pre\s+|post\s+)?run\s*=\s*(\S+)', re.IGNORECASE)
+    seen = {id(section)}
+    frontier = [section]
+    for _depth in range(4):
+        nxt = []
+        for sec in frontier:
+            for raw in sec.lines:
+                line = raw.partition(';')[0].strip()
+                if skip_re.match(line):
+                    return True
+                rm = run_re.match(line)
+                if rm:
+                    resolved = resolve_section_name(section_map, rm.group(1))
+                    if resolved is not None and id(resolved) not in seen:
+                        seen.add(id(resolved))
+                        nxt.append(resolved)
+        if not nxt:
+            break
+        frontier = nxt
+    return False
+
+
+
+
+def _direct_rabbitfx_texture_only(section, section_map) -> bool:
+    """True when an entrypoint's direct command list only applies RabbitFX textures.
+
+    Body_writing-style mods bind ``run = CommandList_Draw_ComponentN`` directly
+    (no object-system callback).  Those lists contain RabbitFX texture setters
+    but no geometry, so the official component must stay visible.  Requiring the
+    RabbitFX setter avoids reclassifying Kay-style EFMIv1 skeleton-only draws.
+    """
+    for raw in section.lines:
+        match = re.match(
+            r'^(?:pre\s+|post\s+)?run\s*=\s*(\S+)', raw.strip(), re.I
+        )
+        if not match:
+            continue
+        target = resolve_section_name(section_map, match.group(1))
+        if target is None:
+            return False
+        saw_texture = False
+        for line_raw in target.lines:
+            line = line_raw.partition(';')[0].strip().casefold()
+            if not line:
+                continue
+            if re.match(r'^(?:handling|ib|vb\d+)\s*=', line):
+                return False
+            if re.match(r'^drawindexed\w*\s*=', line):
+                return False
+            run_match = re.match(r'^(?:pre\s+|post\s+)?run\s*=\s*(\S+)', line)
+            if run_match:
+                run_target = run_match.group(1)
+                if run_target.startswith('commandlist' + chr(92) + 'rabbitfx' + chr(92)):
+                    saw_texture = True
+        if saw_texture:
+            return True
+    return False
+
+
+def discover_component_entrypoints(
+    sections: list[IniSection],
+) -> tuple[dict[int, ComponentDef], dict[str, list[int]]]:
+    """Discover EFMI component entrypoints and map draw command lists to component IDs."""
+    components: dict[int, ComponentDef] = {}
+    draw_section_to_cids: dict[str, list[int]] = {}
+    comp_id_assign_re = re.compile(
+        r'^\$\\EFMIv1\\component_id\s*=\s*(\d+)', re.IGNORECASE
+    )
+    draw_comp_id_re = re.compile(
+        r'^\$draw_component_id\s*=\s*(\d+)', re.IGNORECASE
+    )
+    callback_draw_re = re.compile(
+        r'^CommandList\\EFMIv1\\Callback_Component_DrawCustom\s*=\s*(?:(?:ref|res|reference)\s+)?(\S+)',
+        re.IGNORECASE,
+    )
+    post_run_re = re.compile(r'^post\s+run\s*=\s*(\S+)', re.IGNORECASE)
+    cmdlist_ref_re = re.compile(
+        r'^(CommandList\w*)\s*=\s*(?:ref|res|reference)\s+(\S+)', re.IGNORECASE
+    )
+    run_line_re = re.compile(r'^run\s*=\s*(\S+)', re.IGNORECASE)
+    run_draw_re = re.compile(
+        r'^run\s*=\s*(CommandList_Draw_\S+)', re.IGNORECASE
+    )
+    comp_entry_re = re.compile(
+        r'TextureOverride_(?:EntryPoint_)?Component(\d+)(?:_LOD(\d+))?',
+        re.IGNORECASE,
+    )
+    lod_entry_re = re.compile(
+        r'TextureOverride_EntryPoint_LOD(\d+)\.([0-9A-Fa-f]{8})_(\d+)(?:_\d+)?',
+        re.IGNORECASE,
+    )
+    entry_name_re = re.compile(
+        r'TextureOverrideEntry\d+(?:_\d+)?', re.IGNORECASE
+    )
+    numbered_name_re = re.compile(r'TextureOverride\d+', re.IGNORECASE)
+    named_comp_override_re = re.compile(
+        r'TextureOverride_Component[A-Za-z]\w*', re.IGNORECASE
+    )
+    section_map = build_section_map(sections)
+    cid_tier: dict[int, int] = {}
+
+    def cid_from_assigns(section: IniSection) -> int | None:
+        for raw in section.lines:
+            cm = comp_id_assign_re.match(raw.strip())
+            if cm:
+                return int(cm.group(1))
+        for raw in section.lines:
+            cm = draw_comp_id_re.match(raw.strip())
+            if cm:
+                return int(cm.group(1))
+        return None
+
+    def has_draw_lines(sec: IniSection) -> bool:
+        # Any draw command makes a section a draw entry point in its own right
+        # (``draw = from_caller`` redraws the caller's geometry just like an
+        # explicit ``drawindexed`` does); only sections that purely delegate
+        # through ``run =`` are forwarders.
+        return any(is_draw_command_line(raw) for raw in sec.lines)
+
+    def _is_lod_alias_target(target_name: str, tier: int) -> bool:
+        if tier <= 0:
+            return False
+        owners = draw_section_to_cids.get(target_name)
+        if not owners:
+            return False
+        return any(cid_tier.get(owner, 0) < tier for owner in owners)
+
+    def register_draw_sections(
+        section: IniSection,
+        cid: int,
+        var_refs: dict[str, str] | None = None,
+        depth: int = 0,
+        *,
+        tier: int = 0,
+    ) -> bool:
+        """Map draw sections referenced by this entry point to ``cid``.
+
+        Returns True when every draw target was skipped because it aliases an
+        already-registered higher-detail (lower-tier) component.
+        """
+        saw_target = False
+        skipped_alias = False
+        registered = False
+        for raw in section.lines:
+            cbm = callback_draw_re.match(raw.strip())
+            target_name = cbm.group(1) if cbm else None
+            if target_name is None:
+                rm = run_draw_re.match(raw.strip())
+                if rm:
+                    target_name = rm.group(1)
+            if target_name is None:
+                continue
+            saw_target = True
+            if var_refs:
+                target_name = var_refs.get(target_name, target_name)
+            if _is_lod_alias_target(target_name, tier):
+                skipped_alias = True
+                continue
+            target_sec = resolve_section_name(section_map, target_name)
+            binds_geometry = target_sec is not None and any(
+                re.match(r'^\s*(?:ib|vb\d+)\s*=', line, re.I)
+                for line in target_sec.lines
+            )
+            if (
+                target_sec is not None
+                and depth < 3
+                and not has_draw_lines(target_sec)
+                and not binds_geometry
+            ):
+                run_targets = [
+                    run_line_re.match(r.strip()) for r in target_sec.lines
+                ]
+                run_targets = [m.group(1) for m in run_targets if m]
+                resolved_any = False
+                for resolved in run_targets:
+                    resolved = (var_refs or {}).get(resolved, resolved)
+                    resolved_sec = resolve_section_name(section_map, resolved)
+                    if (
+                        resolved_sec is not None
+                        and resolved_sec is not target_sec
+                    ):
+                        register_draw_sections_inlined(
+                            resolved_sec, resolved_sec.name, cid, depth + 1
+                        )
+                        resolved_any = True
+                if resolved_any:
+                    registered = True
+                    continue
+            lst = draw_section_to_cids.setdefault(target_name, [])
+            if cid not in lst:
+                lst.append(cid)
+            registered = True
+        return saw_target and skipped_alias and not registered
+
+    def register_draw_sections_inlined(
+        sec: IniSection, name: str, cid: int, depth: int
+    ) -> None:
+        binds_geometry = any(
+            re.match(r'^\s*(?:ib|vb\d+)\s*=', line, re.I)
+            for line in sec.lines
+        )
+        if has_draw_lines(sec) or binds_geometry:
+            lst = draw_section_to_cids.setdefault(name, [])
+            if cid not in lst:
+                lst.append(cid)
+            return
+        if depth >= 3:
+            return
+        for raw in sec.lines:
+            rm = run_line_re.match(raw.strip())
+            if not rm:
+                continue
+            target = resolve_section_name(section_map, rm.group(1))
+            if target is not None and target is not sec:
+                register_draw_sections_inlined(
+                    target, target.name, cid, depth + 1
+                )
+
+    deferred_named_overrides: list[IniSection] = []
+
+    for section in sections:
+        cid: int | None = None
+        tier = 0
+        m = comp_entry_re.fullmatch(section.name)
+        if m:
+            cid = int(m.group(1))
+            if m.group(2) is not None:
+                # Unsuffixed is tier 0 (highest detail); `_LOD0` is tier 1,
+                # `_LOD1` is tier 2, etc., so reduced LODs never clobber LOD0.
+                tier = int(m.group(2)) + 1
+            assigned = cid_from_assigns(section)
+            if assigned is not None:
+                cid = assigned
+        else:
+            m_lod = lod_entry_re.fullmatch(section.name)
+            if m_lod:
+                tier = int(m_lod.group(1))
+                cid = cid_from_assigns(section)
+            elif entry_name_re.fullmatch(section.name):
+                m_entry = re.fullmatch(
+                    r'TextureOverrideEntry(\d+)(?:_\d+)?', section.name, re.I
+                )
+                tier = int(m_entry.group(1)) if m_entry else 0
+                cid = cid_from_assigns(section)
+            elif numbered_name_re.fullmatch(section.name):
+                direct_cid = cid_from_assigns(section)
+                if direct_cid is not None:
+                    # Numbered overrides that carry their own
+                    # `$\EFMIv1\component_id` assignment (commonly inside an
+                    # `if ... DRAW_TYPE == 4` block) are entry points in their
+                    # own right; fall through to the shared registration path
+                    # so their `Callback_Component_DrawCustom` targets are
+                    # mapped exactly like named entry-point sections.
+                    cid = direct_cid
+                else:
+                    for raw in section.lines:
+                        pm = post_run_re.match(raw.strip())
+                        if not pm:
+                            continue
+                        post_sec = section_map.get(pm.group(1))
+                        if post_sec is None:
+                            continue
+                        post_cid = cid_from_assigns(post_sec)
+                        if post_cid is None:
+                            continue
+                        var_refs = {}
+                        for praw in post_sec.lines:
+                            vm = cmdlist_ref_re.match(praw.strip())
+                            if vm:
+                                var_refs[vm.group(1)] = vm.group(2)
+                        comp = components.setdefault(
+                            post_cid, ComponentDef(post_cid)
+                        )
+                        incoming_mc = None
+                        if 'match_index_count' in section.kv:
+                            try:
+                                incoming_mc = int(section.kv['match_index_count'])
+                            except ValueError:
+                                incoming_mc = None
+                        if (
+                            comp.match_index_count is not None
+                            and incoming_mc is not None
+                            and incoming_mc < comp.match_index_count
+                        ):
+                            cid = None
+                            continue
+                        comp.hash = section.kv.get('hash') or comp.hash
+                        for attr, key in [
+                            ('match_index_count', 'match_index_count'),
+                            ('match_first_index', 'match_first_index'),
+                            ('match_first_vertex', 'match_first_vertex'),
+                        ]:
+                            if key in section.kv:
+                                try:
+                                    setattr(comp, attr, int(section.kv[key]))
+                                except ValueError:
+                                    pass
+                        register_draw_sections(post_sec, post_cid, var_refs)
+                        cid = None
+                    continue
+            elif named_comp_override_re.fullmatch(section.name):
+                if (
+                    'hash' in section.kv
+                    and 'match_index_count' in section.kv
+                    and any(run_draw_re.match(r.strip()) for r in section.lines)
+                ):
+                    deferred_named_overrides.append(section)
+                continue
+        if cid is None:
+            continue
+        previous_tier = cid_tier.get(cid)
+        if previous_tier is not None and tier > previous_tier:
+            continue
+        cid_tier[cid] = tier
+        comp = components.setdefault(cid, ComponentDef(cid))
+        commands = [
+            line.partition(';')[0].strip().casefold() for line in section.lines
+        ]
+        runs = [
+            line.split('=', 1)[1].strip()
+            for line in commands
+            if re.match(r'^(?:(?:pre|post)\s+)?run\s*=', line)
+        ]
+        texture_only = all(
+            run == r'commandlist\efmiv1\overridetextures'
+            or run.startswith('commandlist\\rabbitfx\\')
+            for run in runs
+        )
+        intercepts_geometry = any(
+            re.match(
+                r'^(?:(?:pre|post)\s+)?(?:handling|draw\w*|ib|vb\d+)\s*=', line
+            )
+            for line in commands
+        ) or any(re.fullmatch(r'this\s*=\s*null', line) for line in commands)
+        passthrough = texture_only and not intercepts_geometry
+        if not passthrough and _callback_is_texture_only(section, section_map):
+            # Object-system entry points share a common initialiser run, so the
+            # override's own lines are never decisive — the empty/texture-only
+            # callback proves the component keeps vanilla geometry at runtime.
+            passthrough = True
+        if not passthrough and _direct_rabbitfx_texture_only(section, section_map):
+            passthrough = True
+        if previous_tier is None or tier < previous_tier:
+            comp.texture_only_passthrough = passthrough
+        else:
+            comp.texture_only_passthrough &= passthrough
+        comp.hash = section.kv.get('hash') or comp.hash
+        for attr, key in [
+            ('match_index_count', 'match_index_count'),
+            ('match_first_index', 'match_first_index'),
+            ('match_first_vertex', 'match_first_vertex'),
+        ]:
+            if key in section.kv:
+                try:
+                    setattr(comp, attr, int(section.kv[key]))
+                except ValueError:
+                    pass
+        is_alias_only = register_draw_sections(section, cid, tier=tier)
+        if is_alias_only:
+            comp.texture_only_passthrough = True
+
+    if components and deferred_named_overrides:
+        seen_mc = {
+            c.match_index_count
+            for c in components.values()
+            if c.match_index_count is not None
+        }
+        for section in deferred_named_overrides:
+            try:
+                mc = int(section.kv['match_index_count'])
+            except (KeyError, ValueError):
+                continue
+            if mc in seen_mc:
+                continue
+            seen_mc.add(mc)
+            next_cid = max(components) + 1
+            comp = ComponentDef(
+                next_cid,
+                hash=section.kv.get('hash'),
+                match_index_count=mc,
+                match_first_index=(
+                    int(section.kv['match_first_index'])
+                    if section.kv.get('match_first_index', '').isdigit()
+                    else 0
+                ),
+            )
+            components[next_cid] = comp
+            cid_tier[next_cid] = 0
+            register_draw_sections(section, next_cid, tier=0)
+
+    return components, draw_section_to_cids

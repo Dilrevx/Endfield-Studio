@@ -1,0 +1,137 @@
+"""Command-line argv builder for EFMI -> EFF conversion jobs."""
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+from typing import Any
+
+
+def resolve_convert_cli_command(ctx: Any) -> list[str]:
+    """Return the interpreter/executable prefix for invoking ``studio.cli.convert``."""
+    if getattr(sys, 'frozen', False):
+        exe_dir = Path(sys.executable).resolve().parent
+        for name in (
+            'efmi2eff-cli.exe',
+            'efmi-converter-cli.exe',
+            'efmi2eff-cli',
+            'efmi-converter-cli',
+        ):
+            candidate = exe_dir / name
+            if candidate.is_file():
+                return [str(candidate)]
+    return [sys.executable, str(ctx.resource_root / 'studio' / 'cli' / 'convert.py')]
+
+
+def build_convert_command(ctx: Any, opts: dict[str, Any]) -> list[str]:
+    """Build the EFMI -> EFF conversion CLI command from structured options."""
+    mod_dir = str(opts.get('modDir') or '').strip()
+    if not mod_dir:
+        raise ValueError('efmi.convert requires "modDir"')
+    cmd = [
+        *resolve_convert_cli_command(ctx),
+        '--mod',
+        mod_dir,
+        '--lods',
+        str(opts.get('lods') or '0,1,2,3'),
+        '--yes',
+        '--non-interactive',
+    ]
+    if opts.get('character'):
+        cmd += ['--character', str(opts['character'])]
+    if opts.get('eff'):
+        cmd += ['--eff', str(opts['eff'])]
+    for key in ('out', 'work', 'reports'):
+        if opts.get(key):
+            cmd += [f'--{key}', str(opts[key])]
+    if opts.get('offlineSource'):
+        cmd.append('--offline-source')
+    install_dir = str(opts.get('installDir') or '').strip()
+    if install_dir:
+        cmd += ['--install', install_dir]
+    settings = ctx.settings()
+    blender = opts.get('blender') or settings.get('blender_path')
+    game = opts.get('game') or settings.get('game_dir')
+    if blender:
+        cmd += ['--blender', str(blender)]
+    if game:
+        cmd += ['--game', str(game)]
+    animestudio = opts.get('animestudio') or settings.get('animestudio_path')
+    eff_addon = opts.get('eff_addon') or settings.get('eff_addon_path')
+    if animestudio:
+        cmd += ['--animestudio', str(animestudio)]
+    if eff_addon:
+        cmd += ['--eff-addon', str(eff_addon)]
+    if opts.get('switches') is False:
+        cmd.append('--no-switches')
+    if opts.get('bakeShapes'):
+        cmd.append('--bake-shapes')
+    if opts.get('shapeProbe'):
+        cmd.append('--shape-probe')
+    if opts.get('bodyBase') is False:
+        cmd.append('--no-body-base')
+    if opts.get('colors') is False:
+        cmd.append('--no-colors')
+    if opts.get('ttl') is False:
+        cmd.append('--no-ttl')
+    ttl_token = str(opts.get('ttlMaterialToken') or '').strip()
+    if ttl_token:
+        cmd += ['--ttl-material-token', ttl_token]
+    if str(opts.get('physics') or 'off') == 'inherit':
+        cmd += ['--physics', 'inherit']
+    if opts.get('regenerateSource'):
+        cmd.append('--regenerate-source')
+    backend = str(opts.get('backend') or '').strip()
+    if backend in ('blender-exe', 'bpy-module') and backend != 'blender-exe':
+        cmd += ['--backend', backend]
+    if opts.get('legacyMultiprocess'):
+        cmd.append('--legacy-multiprocess')
+    if opts.get('keepBlends'):
+        cmd.append('--keep-blends')
+    for item in (opts.get('dropParts') or []):
+        glob_str = str(item or '').strip()
+        if glob_str:
+            cmd += ['--drop-part', glob_str]
+    for item in (opts.get('collapseSwitches') or []):
+        spec = str(item or '').strip()
+        if spec:
+            cmd += ['--collapse-switch', spec]
+    for item in (opts.get('switchKeys') or []):
+        spec = str(item or '').strip()
+        if spec:
+            cmd += ['--switch-key', spec]
+    for item in (opts.get('switchLabels') or []):
+        spec = str(item or '').strip()
+        if spec:
+            cmd += ['--switch-label', spec]
+    if opts.get('audit'):
+        cmd.append('--audit')
+    max_tex = int(opts.get('maxTextureSize') or 0)
+    if opts.get('optimizeTextures'):
+        cmd.append('--optimize-textures')
+        tex_tier = str(opts.get('textureTier') or '4k').strip()
+        if tex_tier in ('lossless', '4k', '2k', '1k') and tex_tier != '4k':
+            cmd += ['--texture-tier', tex_tier]
+        if opts.get('textureGenerateMips') is False:
+            cmd.append('--no-texture-mips')
+        if opts.get('textureCompressRgba') is False:
+            cmd.append('--no-texture-compress')
+    elif max_tex != 0:
+        cmd += ['--max-texture-size', str(max_tex)]
+    if opts.get('autoLod'):
+        cmd.append('--auto-lod')
+        preset = str(opts.get('autoLodPreset') or 'quality').strip()
+        if preset in ('quality', 'balanced', 'performance') and preset != 'quality':
+            cmd += ['--auto-lod-preset', preset]
+        if opts.get('autoLodProtectFace') is False:
+            cmd.append('--auto-lod-no-protect-face')
+        if opts.get('autoLodProtectHair') is False:
+            cmd.append('--auto-lod-no-protect-hair')
+        if opts.get('autoLodLockBorder') is False:
+            cmd.append('--auto-lod-no-lock-border')
+    if opts.get('allowDownload') is False:
+        cmd.append('--no-download')
+    if opts.get('profile'):
+        cmd += ['--profile', str(opts['profile'])]
+    if opts.get('dryRun'):
+        cmd.append('--dry-run')
+    return cmd

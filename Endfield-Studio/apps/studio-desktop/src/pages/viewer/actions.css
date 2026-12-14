@@ -1,0 +1,183 @@
+.cs-page .cb-clips .cb-tabs {
+  grid-template-columns: 1fr 1fr 1.4fr;
+}
+.cs-page .cb-clips:has(.ac-composer) {
+  width: clamp(288px, 27%, 354px);
+}
+.cs-page aside:has(.ac-story [aria-expanded='true']) {
+  width: clamp(298px, 28%, 354px);
+}
+.ac-story,
+.ac-live,
+.ac-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.ac-live,
+.ac-queue,
+.ac-tip {
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-border);
+  padding: 9px;
+  border-radius: 8px;
+}
+.ac-live input {
+  width: 100%;
+  margin: 0;
+}
+.ac-live {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.ac-live strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ac-row,
+.ac-heading,
+.ac-item,
+.ac-search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.cs-page .ac-composer :is(button, select),
+.cs-page .ac-story button {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 29px;
+  width: auto;
+  padding: 4px 7px;
+  font-size: 12px;
+  margin: 0;
+  white-space: nowrap;
+}
+.cs-page .ac-composer button:not(.cs-primary, [aria-pressed='true']) {
+  border-color: var(--studio-border);
+}
+.cs-page .ac-composer .cs-primary {
+  min-height: 34px;
+}
+.cs-page .ac-composer .ac-item :is(button, select) {
+  padding: 2px 4px;
+  min-height: 24px;
+  min-width: 22px;
+}
+.cs-page .ac-composer .ac-item button {
+  border-color: transparent;
+}
+.ac-queue {
+  max-height: 144px;
+  overflow: auto;
+  flex-shrink: 0;
+  padding: 3px;
+}
+.ac-item {
+  padding: 4px;
+  gap: 2px;
+  border-radius: 5px;
+}
+.ac-item[data-on='true'] {
+  background: rgba(37, 99, 235, 0.22);
+}
+.ac-item small {
+  min-width: 14px;
+  text-align: center;
+}
+.ac-item span,
+.ac-try .ac-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-item span {
+  font-size: 12px;
+  padding-left: 4px;
+}
+.ac-heading {
+  min-height: 30px;
+}
+.ac-settings label {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ac-settings input {
+  margin: 0;
+}
+.ac-search {
+  padding-top: 10px;
+  border-top: 1px solid var(--studio-border);
+}
+.ac-row select,
+.ac-composer .ac-row > input,
+.ac-search input {
+  min-width: 0;
+  flex: 1;
+}
+.cs-page .ac-composer .ac-row > input,
+.cs-page .ac-search input {
+  background: var(--studio-bg);
+  border: 1px solid var(--studio-border-strong);
+  color: inherit;
+  font-size: 12px;
+  padding: 7px 8px;
+  border-radius: 6px;
+}
+.ac-library {
+  min-height: 124px;
+  overflow: auto;
+}
+.ac-story .ac-library {
+  max-height: 244px;
+}
+.ac-library > .ac-row {
+  border-bottom: 1px solid var(--studio-border);
+  padding: 3px 0;
+}
+.cs-page .ac-composer button.ac-try {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 6px;
+  text-align: left;
+  padding: 7px 6px;
+  border-color: transparent;
+}
+.cs-page .ac-composer button.ac-try .motion-caption,
+.cs-page .cb-clips button .motion-caption {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-weight: normal;
+}
+.cs-page .ac-composer button.ac-try[aria-pressed='true'] {
+  border-color: var(--studio-accent);
+}
+.cs-page .ac-composer button.ac-add {
+  width: 31px;
+  font-size: 16px;
+}
+.cs-page .ac-composer small {
+  font-size: 11px;
+}
+.cs-page .ac-composer [role='alert'] {
+  color: var(--wf-danger, #cf624b);
+}
+.cs-page .ac-story > button {
+  width: 100%;
+  padding: 7px 10px;
+}

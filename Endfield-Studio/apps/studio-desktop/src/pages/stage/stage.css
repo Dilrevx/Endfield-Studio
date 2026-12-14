@@ -1,0 +1,466 @@
+.es-stage {
+  --sun: #ffdc87;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff6e9;
+  font:
+    500 13px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+  background: linear-gradient(#080e2438, transparent 18%, transparent 65%, #070e1b47 75%, #040919f7);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.es-stage[data-hidden='true'] {
+  background: none;
+}
+.es-stage :is(button, select, input, aside) {
+  pointer-events: auto;
+}
+.es-stage :is(button, select) {
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  min-height: 34px;
+  font: inherit;
+  border-radius: 7px;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+.es-stage button:hover,
+.es-stage select:hover {
+  background: #cddff626;
+}
+.es-stage button:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+.es-stage option {
+  color-scheme: dark;
+  color: white;
+  background: #151e30;
+}
+.es-stage :focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 1px;
+}
+.es-stage button svg {
+  flex-shrink: 0;
+}
+.es-stage button[aria-pressed='true'] {
+  color: var(--sun);
+}
+.es-top,
+.es-caption,
+.es-controls,
+.es-stage header,
+.es-panel label,
+.es-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.es-top {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  top: 24px;
+}
+.es-modes,
+.es-tools,
+.es-panel,
+.es-reveal,
+.es-alert {
+  background: #0c1429d4;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 8px 22px #030b201a;
+  border: 1px solid #deedff26;
+  border-radius: 12px;
+}
+.es-modes,
+.es-tools {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+}
+.es-modes button {
+  padding: 0 19px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.es-stage .es-modes button[aria-pressed='true'] {
+  background: var(--sun);
+  color: #161d2b;
+}
+.es-reveal {
+  position: absolute;
+  top: 24px;
+  right: 26px;
+  opacity: 0.28;
+  pointer-events: auto;
+}
+.es-reveal:hover {
+  opacity: 1;
+}
+.es-alert {
+  position: absolute;
+  top: 88px;
+  left: 26px;
+  padding: 7px 10px 7px 16px;
+  max-width: 45%;
+  overflow-wrap: anywhere;
+  color: #ffc3a8;
+}
+.es-stage footer {
+  position: absolute;
+  bottom: 21px;
+  left: 36px;
+  right: 36px;
+}
+.es-caption {
+  align-items: end;
+  text-shadow: 0 2px 12px #0a1026c9;
+  margin-bottom: 8px;
+}
+.es-caption > div {
+  min-width: 0;
+  max-width: 65%;
+}
+.es-caption h1 {
+  margin: 6px 0 0;
+  font:
+    600 clamp(25px, 2.25cqw, 39px) / 1.25 'Songti SC',
+    'Iowan Old Style',
+    serif;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.es-eyebrow {
+  font-size: 12px;
+  color: var(--sun);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.es-eyebrow span {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  transform: rotate(45deg);
+  margin: 1px 11px 1px 2px;
+}
+.es-hint {
+  font-size: 12px;
+  color: #eef5ffca;
+  letter-spacing: 0.04em;
+}
+.es-track {
+  position: relative;
+  height: 26px;
+  display: flex;
+  align-items: center;
+}
+.es-track::before {
+  content: '';
+  position: absolute;
+  width: 100%;
+  height: 3px;
+  background: #e2ecff4a;
+}
+.es-track div {
+  position: relative;
+  height: 3px;
+  background: var(--sun);
+}
+.es-track div::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%);
+  width: 11px;
+  height: 11px;
+  background: #ffedbd;
+  box-shadow: 0 0 11px #ffcd7b;
+  border-radius: 50%;
+}
+.es-track i {
+  position: absolute;
+  height: 7px;
+  width: 2px;
+  background: #fff8e2b8;
+}
+.es-track input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.es-track:focus-within::before {
+  background: #eff4ff75;
+}
+.es-controls {
+  gap: 4px;
+  margin-top: 3px;
+}
+.es-controls button {
+  min-width: 36px;
+  padding: 0 9px;
+}
+.es-controls button:first-child {
+  min-width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  background: var(--sun);
+  color: #131828;
+  margin-right: 5px;
+}
+.es-controls select {
+  min-width: 63px;
+  padding: 0 8px;
+  background: #ffffff13;
+}
+.es-spacer {
+  flex: 1;
+}
+.es-time {
+  margin-left: 7px;
+  font:
+    13px ui-monospace,
+    monospace;
+}
+.es-time em {
+  font-style: normal;
+  opacity: 0.62;
+  margin-left: 5px;
+}
+.es-panel {
+  position: absolute;
+  top: 82px;
+  right: 26px;
+  bottom: auto;
+  max-height: calc(100% - 192px);
+  width: 307px;
+  padding: 16px;
+  overflow: auto;
+  z-index: 3;
+  box-sizing: border-box;
+  color-scheme: dark;
+}
+.es-panel header {
+  font-size: 16px;
+  font-weight: 600;
+}
+.es-panel fieldset {
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid #e5ecfa30;
+  padding: 10px 0 0;
+  margin: 16px 0 0;
+}
+.es-panel legend {
+  font-size: 12px;
+  color: var(--sun);
+  letter-spacing: 0.08em;
+  padding-right: 10px;
+}
+.es-panel button,
+.es-panel select {
+  background: #deeaff14;
+  font-size: 12px;
+  border: 1px solid #e6ebff12;
+  min-width: 0;
+  padding: 4px 9px;
+  overflow-wrap: anywhere;
+}
+.es-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.es-panel .es-wide,
+.es-panel select {
+  width: 100%;
+}
+.es-panel label,
+.es-panel .es-wide {
+  margin-top: 8px;
+}
+.es-panel label select {
+  width: 64%;
+}
+.es-panel small {
+  color: #d3dcedbf;
+  font-size: 11px;
+  display: block;
+  margin: 8px 0 0;
+  line-height: 1.58;
+  overflow-wrap: anywhere;
+}
+.es-panel button[aria-pressed='true'] {
+  border-color: #ffdf9080;
+}
+.es-panel i {
+  width: 6px;
+  height: 6px;
+  background: #efc771;
+  border-radius: 50%;
+}
+.es-panel i[data-ready='true'] {
+  background: #72ddc2;
+}
+@container (max-width:850px) {
+  .es-stage footer {
+    left: 16px;
+    right: 16px;
+    bottom: 10px;
+  }
+  .es-hint {
+    display: none;
+  }
+  .es-top {
+    left: 12px;
+    right: 12px;
+    top: 12px;
+  }
+  .es-stage button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+}
+
+.es-start {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background:
+    linear-gradient(90deg, #060d20f5 0%, #08172be6 23%, #0d1d30b8 39%, transparent 70%),
+    linear-gradient(0deg, #040c1cee, transparent 23%);
+  display: flex;
+  align-items: center;
+  padding: 40px 7.4% 70px;
+}
+.es-start-main {
+  width: min(440px, 45vw);
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.es-start .es-eyebrow {
+  font-size: 13px;
+  letter-spacing: 0.18em;
+}
+.es-start h1 {
+  font:
+    600 clamp(34px, 3.25vw, 55px) / 1.25 'Songti SC',
+    'Iowan Old Style',
+    serif;
+  letter-spacing: 0.055em;
+  margin: 15px 0;
+}
+.es-start p {
+  font-size: 14px;
+  color: #e4edf8cc;
+  line-height: 1.85;
+  margin: 0 0 21px;
+  max-width: 100%;
+}
+.es-start-source,
+.es-start select {
+  display: flex;
+  justify-content: space-between;
+  color: #fbe8bb;
+  background: #172b42;
+  border: 1px solid #f4e3b734;
+  width: 100%;
+  padding: 6px 14px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  align-items: center;
+  margin: 6px 0 16px;
+}
+.es-start-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.es-start-choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: 19px 18px;
+  color: #f8f6ef;
+  background: #233750a8;
+  border: 1px solid #acbed93b;
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+}
+.es-start-choices button:hover {
+  background: #364d6b;
+  border-color: #c4d4ee;
+}
+.es-start-choices button:first-child {
+  background: var(--sun);
+  color: #1b2435;
+}
+.es-start-choices button:first-child:hover {
+  background: #ffe8ad;
+}
+.es-start-choices strong {
+  margin-top: 11px;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+.es-start-choices small {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.es-start-row,
+.es-start-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.es-start-main .es-start-row {
+  margin-top: 14px;
+}
+.es-start-main .es-start-row button {
+  padding: 0 10px;
+}
+.es-start-main .es-start-row button:last-child {
+  color: #d0ddeb;
+}
+.es-start-bottom {
+  position: absolute;
+  left: calc(7.4% - 12px);
+  right: 5%;
+  bottom: 4%;
+  color: #d8e6f6;
+}
+.es-start [role='alert'] {
+  color: #ffd1ba;
+  overflow-wrap: anywhere;
+  background: #391e29cc;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-top: 12px;
+}
