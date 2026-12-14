@@ -210,6 +210,10 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: 
         toon.stencilFunc = T.EqualStencilFunc;
         toon.stencilFuncMask = STENCIL_EYE;
       }
+      if (rig) {
+        toon.defines.CATALOG_PCF = 1;
+        toon.uniforms.catalogWorldTexel = { value: 0 };
+      }
       toon.onBeforeRender = (renderer, _scene, camera) => {
         if (head && (hair || face)) {
           head.getWorldQuaternion(headRotation).multiply(inverseRestHead);
@@ -270,7 +274,9 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: 
     );
   });
   await Promise.all(pending);
+  const untrack = rig?.shadow.track(gltf.scene);
   return () => {
+    untrack?.();
     resources.forEach((tex) => tex.dispose());
     resources.clear();
   };

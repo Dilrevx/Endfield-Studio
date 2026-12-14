@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { CatalogShadow } from './catalogShadow';
 import { resolveCharacterLighting } from '../data/efmiLighting';
 import {
   computeLightDirection,
@@ -16,6 +17,7 @@ export class CatalogLighting {
   settings = { ...defaultCatalogLight };
   readonly direction = new T.Vector3(0, 0, 1);
   private readonly profile;
+  readonly shadow = new CatalogShadow();
   readonly actorBounds = new T.Box3();
   private readonly group = new T.Sphere();
 
@@ -29,6 +31,7 @@ export class CatalogLighting {
       computeLightDirection(camera, undefined, this.profile.yaw + yaw, this.profile.pitch),
     );
     sun.castShadow = shadows;
+    if (shadows && this.shadow.fit(sun, this.direction)) return this.direction;
     // Dialogue cameras can look far beyond the orbit target. Cover the actors
     // instead of fixing the shadow frustum to a point in front of the lens.
     const center = sun.target.position;
@@ -61,6 +64,7 @@ export class CatalogLighting {
   apply(shader: T.ShaderMaterial) {
     const { ambient, rim } = this.settings;
     const u = shader.uniforms;
+    if (u.catalogWorldTexel) u.catalogWorldTexel.value = this.shadow.texel;
     u.environmentStrength.value = ambient;
     u.efmiRimStrength.value = rim ? DEFAULT_SHADING_CONFIG.rimStrength : 0;
   }
@@ -80,6 +84,7 @@ export function configureCatalogMesh(mesh: T.Mesh, rig?: CatalogLighting) {
   mesh.receiveShadow = opaque.some(
     (m: T.Material) => m.userData.role !== 'eye' && m.userData.role !== 'brow',
   );
+  if (mesh.castShadow) for (const material of materials) material.shadowSide = T.DoubleSide;
   const normals = mesh.geometry.getAttribute('_outline_normal');
   if (!mesh.castShadow || !normals || Array.isArray(mesh.material)) return;
   // Reuse the exported smoothed normals and the original, animated skeleton.

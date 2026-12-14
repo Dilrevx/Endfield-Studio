@@ -6,6 +6,7 @@
  * AGPL-3.0 compatible; upstream GPL-3.0 attribution retained.
  */
 import * as THREE from 'three';
+import { catalogShadowShader } from './cutscene/catalogShadowShader';
 
 export type ToonRole = 'cloth' | 'skin' | 'face' | 'brow' | 'hair' | 'hairt' | 'eye' | 'fur';
 
@@ -223,6 +224,8 @@ const fragmentShader = /* glsl */ `
 #include <shadowmap_pars_fragment>
 uniform bool receiveShadow;
 #include <shadowmask_pars_fragment>
+
+${catalogShadowShader}
 
 uniform sampler2D diffuseMap;
 uniform sampler2D rampMap;
@@ -606,7 +609,7 @@ void main() {
     float hair = roleHair;
     float eye = roleEye;
     vec4 packedMap = useLightMap > 0.5 ? texture2D(lightMap, vUv) : vec4(matMetallic, 1.0, 1.0, 0.5);
-    float occlusion = roleEye > 0.5 ? 1.0 : getShadowMask();
+    float occlusion = roleEye > 0.5 ? 1.0 : catalogOcclusion(vWorldPos, geometryNormal, l);
     float rangeBias = -efmiLightArea;
     float surfaceCosine = dot(n, l) + rangeBias;
     vec3 cameraBackAxis = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
