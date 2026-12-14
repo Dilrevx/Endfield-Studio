@@ -315,6 +315,7 @@ uniform vec3 shadowTint;
 uniform vec3 skinLightColor;
 uniform vec3 skinShadowTint;
 uniform float skinLightAmb;
+uniform float environmentStrength;
 
 uniform float efmiBrightness;
 uniform float efmiShadowBrightness;
@@ -435,7 +436,10 @@ vec3 efmiIrradiance(vec3 n, float lit, float skin) {
     vec3 shadowTintC = skin > 0.5 ? skinShadowTint : shadowTint;
     float sky = skin > 0.5 ? 0.725 : clamp(n.y + 0.15, 0.0, 1.0) * 1.5 + 0.5;
     vec3 mainL = light * efmiBrightness;
-    return mix(shadowTintC, vec3(1.0), lit) * sky * 0.2877 * light + mix(vec3(efmiLuma(mainL)), mainL, lit);
+    // Separate diffuse sky fill from the key light. Occluded surfaces retain
+    // their authored palette without brightening emissive textures.
+    vec3 skyFill = mix(shadowTintC, vec3(1.0), lit) * sky * 0.2877 * light;
+    return (skyFill + vec3(efmiLuma(mainL)) * (1.0 - lit)) * environmentStrength + mainL * lit;
 }
 
 float efmiFaceLighting(vec3 light, vec2 uv, vec3 forward, vec3 right) {
@@ -1100,6 +1104,7 @@ export function createEffToonMaterial(opts: EffToonMaterialOptions): THREE.Shade
       skinLightColor: { value: new THREE.Vector3(...lighting.skinLight).multiplyScalar(lighting.strength) },
       skinShadowTint: { value: new THREE.Vector3(...lighting.skinShadow) },
       skinLightAmb: { value: lighting.ambient },
+      environmentStrength: { value: 1 },
       efmiBrightness: { value: DEFAULT_SHADING_CONFIG.brightness },
       efmiShadowBrightness: { value: DEFAULT_SHADING_CONFIG.shadowBrightness },
       efmiSoftness: { value: DEFAULT_SHADING_CONFIG.softness },

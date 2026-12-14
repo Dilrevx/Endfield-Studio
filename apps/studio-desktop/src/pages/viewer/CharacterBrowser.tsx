@@ -7,7 +7,8 @@ import { studioFileUrl } from '../../files/studioFileUrl';
 import { call } from '../../rpc/client';
 import type { CatalogCharacter, CatalogClip } from '../../rpc/schema';
 import { EffScene, type StageHost } from '../../viewer/EffScene';
-import { readModel, readMotion, type Binding } from '../../viewer/cutscene/binding';
+import { assetUrl, readModel, readMotion, type Binding } from '../../viewer/cutscene/binding';
+import { CatalogLightControls, useCatalogLighting } from './CatalogLightControls';
 import './cutscene.css';
 import './characters.css';
 
@@ -107,6 +108,9 @@ export function CharacterBrowser() {
 function ModelView({ entry }: { entry: CatalogCharacter }) {
   const { t } = useTranslation();
   const [host, setHost] = useState<StageHost>();
+  const rig = useCatalogLighting(host, entry.id);
+  const [overview, setOverview] = useState<number[]>();
+  const [reference, setReference] = useState(false);
   const [model, setModel] = useState<Binding>();
   const [choices, setChoices] = useState<CatalogClip[]>([]);
   const [file, choose] = useState('');
@@ -135,7 +139,30 @@ function ModelView({ entry }: { entry: CatalogCharacter }) {
     // Keep the original rig transforms. Framing changes only the orbit camera.
     camera.fov = 29;
     camera.updateProjectionMatrix();
-    void readModel({ model: entry.model, character: entry.id })
+    // The overview pose is optional. Missing metadata must never block the model.
+    if (entry.camera) {
+      void assetUrl('data', entry.camera)
+        .then((url) => fetch(url))
+        .then((response) => response.json())
+        .then((metadata) => {
+          const pose = metadata?.pages?.poses?.overview;
+          if (
+            live &&
+            Array.isArray(pose) &&
+            pose.length === 8 &&
+            pose.every(Number.isFinite) &&
+            pose[7] > 0 &&
+            pose[7] < 155 &&
+            Math.hypot(...pose.slice(3, 7)) > 0
+          ) {
+            setOverview(pose);
+          }
+        })
+        .catch(() => {
+          if (live) setOverview(undefined);
+        });
+    }
+    void readModel({ model: entry.model, character: entry.id }, rig)
       .then((binding) => {
         if (!live) return binding.dispose();
         instance = binding;
@@ -162,12 +189,15 @@ function ModelView({ entry }: { entry: CatalogCharacter }) {
       live = false;
       instance?.dispose();
     };
-  }, [entry, host, retry]);
+  }, [entry, host, retry, rig]);
 
   useEffect(() => {
     if (!host || !model) return;
     const { camera, controls } = host;
     const frame = (portrait = false) => {
+      setReference(false);
+      camera.fov = 29;
+      camera.updateProjectionMatrix();
       model.root.updateMatrixWorld(true);
       const box = new T.Box3().setFromObject(model.root, true);
       if (box.isEmpty()) return;
@@ -229,6 +259,22 @@ function ModelView({ entry }: { entry: CatalogCharacter }) {
     };
   }, [host, model, file]);
 
+  const useOverviewPose = () => {
+    if (!host || !overview) return;
+    const { camera, controls } = host;
+    camera.position.fromArray(overview);
+    camera.quaternion.fromArray(overview, 3).normalize();
+    const half = T.MathUtils.degToRad(overview[7] / 2);
+    camera.fov = T.MathUtils.radToDeg(
+      2 * Math.atan(Math.tan(half) * Math.max(1, 16 / 9 / camera.aspect)),
+    );
+    camera.updateProjectionMatrix();
+    const forward = camera.getWorldDirection(new T.Vector3());
+    controls.target.copy(camera.position).addScaledVector(forward, camera.position.length());
+    controls.update();
+    setReference(true);
+  };
+
   const filtered = choices.filter((c) =>
     (c.name + ' ' + c.source)
       .toLowerCase()
@@ -238,7 +284,7 @@ function ModelView({ entry }: { entry: CatalogCharacter }) {
   return (
     <>
       <div className="cs-work">
-        <div className="cs-screen cb-studio">
+        <div className={reference ? 'cs-screen cb-studio cb-overview' : 'cs-screen cb-studio'}>
           <EffScene
             parts={empty}
             materials={empty}
@@ -250,7 +296,7 @@ function ModelView({ entry }: { entry: CatalogCharacter }) {
                 showFloorRings: false,
                 showGrid: false,
                 showGroundShadow: false,
-                shadows: false,
+                shadows: true,
               });
             }}
           />
@@ -265,7 +311,17 @@ function ModelView({ entry }: { entry: CatalogCharacter }) {
               {error} <button onClick={() => setRetry(retry + 1)}>{t('cutscene.retry')}</button>
             </div>
           )}
+          {model && <CatalogLightControls rig={rig} />}
           <div className="cb-tools">
+            {overview && (
+              <button
+                disabled={!model || loadingClip}
+                aria-pressed={reference}
+                onClick={useOverviewPose}
+              >
+                {t('browser.overviewCamera')}
+              </button>
+            )}
             <button disabled={!model} onClick={() => reset.current()}>
               {t('browser.fit')}
             </button>

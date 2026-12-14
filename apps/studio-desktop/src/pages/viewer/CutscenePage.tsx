@@ -18,6 +18,7 @@ import { EffScene, type EffSceneHandle, type StageHost } from '../../viewer/EffS
 import { CutsceneController } from '../../viewer/cutscene/controller';
 import { readReplacement } from '../../viewer/cutscene/binding';
 import type { SceneDocument } from '../../viewer/cutscene/timeline';
+import { CatalogLightControls, useCatalogLighting } from './CatalogLightControls';
 import './cutscene.css';
 
 const empty: never[] = [];
@@ -135,6 +136,7 @@ export function CutscenePage() {
 function Player({ doc, close }: { doc: SceneDocument; close: () => void }) {
   const { t } = useTranslation();
   const [host, setHost] = useState<StageHost>();
+  const rig = useCatalogLighting(host, doc.actors[0].character);
   const handle = useRef<EffSceneHandle | null>(null);
   const [player, setPlayer] = useState<CutsceneController>();
   const [, redraw] = useReducer((n) => n + 1, 0);
@@ -155,7 +157,7 @@ function Player({ doc, close }: { doc: SceneDocument; close: () => void }) {
       showFloorRings: false,
       showGroundShadow: false,
       showGrid: false,
-      shadows: false,
+      shadows: true,
     });
     const ctl = new CutsceneController(
       host,
@@ -173,7 +175,7 @@ function Player({ doc, close }: { doc: SceneDocument; close: () => void }) {
         if (!ctl.disposed) setError(String(e));
       });
     return () => ctl.dispose();
-  }, [host, doc]);
+  }, [host, doc, rig]);
 
   useEffect(() => {
     if (!player) return;
@@ -236,6 +238,7 @@ function Player({ doc, close }: { doc: SceneDocument; close: () => void }) {
               handle.current = h;
             }}
           />
+          {ready && <CatalogLightControls rig={rig} />}
           {!ready && (
             <div className="cs-load" role="status">
               {t('cutscene.loading')} {Math.round((player?.progress ?? 0) * 100)}%

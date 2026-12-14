@@ -1,3 +1,4 @@
+import type { CatalogLighting } from './cutscene/catalogLighting';
 /**
  * EffScene: full-bleed Warfarin/Nahida three.js studio stage.
  * Renders loaded EFF parts + synchronized EFMI clip-space outline hulls +
@@ -179,6 +180,7 @@ export interface StageOptions {
 }
 
 export interface StageHost {
+  catalogLighting?: CatalogLighting;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
@@ -412,6 +414,7 @@ export function EffScene({
     // The character pass offsets receivers by 3 texels towards the light
     // and 6 along the normal. Three's depth bias is in normalized units.
     const shadowCamera = shadowLight.shadow.camera;
+    shadowCamera.updateProjectionMatrix();
     const worldTexel = (shadowCamera.right - shadowCamera.left) / shadowLight.shadow.mapSize.x;
     shadowLight.shadow.bias = -3 * worldTexel / (shadowCamera.far - shadowCamera.near);
     shadowLight.shadow.normalBias = 6 * worldTexel;
@@ -806,10 +809,13 @@ export function EffScene({
         const vw = Math.max(1, (mount.clientWidth || 1) * dpr);
         const vh = Math.max(1, (mount.clientHeight || 1) * dpr);
 
-        const lDir = computeLightDirection(studioCam.active, st.shading);
-        st.shadowLight.position.copy(st.controls.target).addScaledVector(lDir, 4.5);
-        st.shadowLight.target.position.copy(st.controls.target);
-        st.shadowLight.target.updateMatrixWorld();
+        const lDir = host.catalogLighting?.update(studioCam.active, st.shadowLight, st.controls.target)
+          ?? computeLightDirection(studioCam.active, st.shading);
+        if (!host.catalogLighting) {
+          st.shadowLight.position.copy(st.controls.target).addScaledVector(lDir, 4.5);
+          st.shadowLight.target.position.copy(st.controls.target);
+          st.shadowLight.target.updateMatrixWorld();
+        }
 
         if (st.faceAxes) {
           const axes = st.faceAxes;

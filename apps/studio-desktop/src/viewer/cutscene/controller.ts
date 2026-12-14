@@ -75,7 +75,8 @@ export class CutsceneController {
   }
 
   async load(
-    model: (actor: SceneDocument['actors'][number]) => Promise<Binding> = readModel,
+    model: (actor: SceneDocument['actors'][number]) => Promise<Binding> = (actor) =>
+      readModel(actor, this.host.catalogLighting),
     motion = readMotion,
   ) {
     const tasks: (() => Promise<void>)[] = [];
@@ -171,6 +172,8 @@ export class CutsceneController {
   };
 
   private sample(dt: number) {
+    const bounds = this.host.catalogLighting?.actorBounds;
+    bounds?.makeEmpty();
     for (const role of this.timeline.roles) {
       const slot = this.slots.get(role.actor.index)!;
       const frame = this.timeline.actorAt(role, this.time);
@@ -181,6 +184,7 @@ export class CutsceneController {
         slot.group.quaternion.slerp(frame.quaternion, blend);
       }
       slot.group.visible = slot.manual || frame.visible;
+      if (slot.group.visible && slot.active) bounds?.expandByPoint(slot.group.position);
       slot.active?.sample(
         this.time,
         this.clips,

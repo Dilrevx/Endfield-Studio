@@ -20,6 +20,13 @@
     "bemLibrary": "BEM Library"
   },
   "browser": {
+    "overviewCamera": "Overview camera",
+    "lighting": "Lighting",
+    "selfShadows": "Shadows",
+    "rimLight": "Rim light",
+    "ambient": "Ambient light",
+    "lightYaw": "Key light angle",
+    "resetLight": "Reset lighting",
     "roster": "Online characters",
     "packages": "Local packages",
     "open": "Open model",

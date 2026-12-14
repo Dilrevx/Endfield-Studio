@@ -6,6 +6,7 @@ import { loadStudioGltf } from '../motionDecor';
 import { prepareCatalogMaterials } from './catalogMaterials';
 import { openAsset } from '../stage/assets';
 import { disposeTree } from '../stage/objects';
+import type { CatalogLighting } from './catalogLighting';
 import type { Actor, Motion } from './timeline';
 
 interface Ref {
@@ -13,7 +14,7 @@ interface Ref {
   relativePath: string;
 }
 
-export async function assetUrl(kind: 'clips' | 'audio', file: string) {
+export async function assetUrl(kind: 'clips' | 'audio' | 'data', file: string) {
   const ref = await call<Ref>('viewer.motionAsset', { kind, file });
   return studioFileUrl(ref.rootId, ref.relativePath);
 }
@@ -24,9 +25,9 @@ export async function readMotion(file: string) {
   return clip;
 }
 
-export async function readModel(actor: Pick<Actor, 'model' | 'character'>) {
+export async function readModel(actor: Pick<Actor, 'model' | 'character'>, rig?: CatalogLighting) {
   const gltf = await loadStudioGltf('models', actor.model);
-  const releaseMaterials = await prepareCatalogMaterials(gltf, actor.character);
+  const releaseMaterials = await prepareCatalogMaterials(gltf, actor.character, rig);
   return new Binding(gltf.scene, actor.character, undefined, () => {
     disposeTree(gltf.scene);
     releaseMaterials();
@@ -56,7 +57,7 @@ export class Binding {
     this.mixer = new T.AnimationMixer(root);
     root.traverse((obj) => {
       if (obj.name) this.names.add(obj.name);
-      if (!(obj instanceof T.Mesh)) return;
+      if (!(obj instanceof T.Mesh) || obj.material.userData?.isOutline) return;
       obj.frustumCulled = false;
       const values = obj.morphTargetInfluences;
       if (!values) return;

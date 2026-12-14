@@ -170,7 +170,11 @@ def character_catalog(root: Path, names: dict[str, str], character: str = '') ->
         glb = model.get('glb')
         if not isinstance(glb, str) or not re.fullmatch(r'[0-9a-f]{16}\.bin', glb):
             continue
+        camera = record.get('camera')
+        if not isinstance(camera, str) or not re.fullmatch(r'[0-9a-f]{16}\.json', camera):
+            camera = None
         result.append({'id': key, 'model': glb, 'name': record.get('name') or key,
+                       **({'camera': camera} if camera else {}),
                        'localName': names.get(key, ''), 'bytes': sum((model.get('bytes') or {}).values())})
     if not character:
         if not result:

@@ -81,7 +81,7 @@ class CutsceneTest(TestCase):
     def test_character_browser_only_resolves_real_model_and_clip_entries(self):
         self.index['models'] = {
             'chr_01_test': {'model': {'glb': 'a' * 16 + '.bin', 'bytes': {'body': 12}},
-                            'clips': 'c' * 16 + '.json', 'name': 'Sample'},
+                            'clips': 'c' * 16 + '.json', 'name': 'Sample', 'camera': 'a' * 16 + '.json'},
             'chr_02_bad': {'model': {'glb': '../bad.bin'}},
             'npc_test': {'model': {'glb': 'e' * 16 + '.bin'}},
         }
@@ -91,6 +91,9 @@ class CutsceneTest(TestCase):
         self.assertEqual(len(data), 1)
         self.assertEqual(data[0]['localName'], '测试')
         self.assertEqual(data[0]['bytes'], 12)
+        self.assertEqual(data[0]['camera'], 'a' * 16 + '.json')
+        self.index['models']['chr_01_test']['camera'] = '../invalid.json'
+        self.assertNotIn('camera', character_catalog(self.root, {})['characters'][0])
         clips = character_catalog(self.root, {}, data[0]['id'])['clips']
         self.assertEqual([clip['name'] for clip in clips], ['idle'])
         with self.assertRaises(ValueError):

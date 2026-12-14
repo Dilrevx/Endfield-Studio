@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { type CatalogLighting, configureCatalogMesh } from './catalogLighting';
 import { catalogEffectProperties } from '../catalogEffect';
 import { resolveCharacterLighting } from '../data/efmiLighting';
 import {
@@ -31,7 +32,7 @@ function catalogRole(material: T.MeshStandardMaterial): ToonRole | null {
 
 /** Catalog GLBs carry the character shader's other maps and switches in extras.
  * Only the fallback base color is bound by GLTFLoader. */
-export async function prepareCatalogMaterials(gltf: GLTF, character = '') {
+export async function prepareCatalogMaterials(gltf: GLTF, character = '', rig?: CatalogLighting) {
   const lighting = resolveCharacterLighting(character.replace(/^chr_\d+_/, ''));
   const viewport = new T.Vector2();
   const head = gltf.scene.getObjectByName('Bip001_Head');
@@ -148,6 +149,7 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '') {
         highlightMap,
         splitNormal,
         lineMap,
+        outlineMask,
       ] = await Promise.all([
         slot('Qlc8', 'Q40d'),
         slot('Qy3l', 'Qqvq'),
@@ -161,6 +163,7 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '') {
         face ? slot('Q0g0') : null,
         hair ? slot('Qkij') : null,
         hair ? slot('Q4nk') : null,
+        slot('Q4v8'),
       ]);
       const size = lut?.image as { width: number; height: number } | undefined;
       const toon = createEffToonMaterial({
@@ -179,6 +182,7 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '') {
         highlightMap,
         splitNormal,
         lineMap,
+        outlineMask,
         lineMapScale: extra.st?.Q4nk?.slice(0, 2),
         lineMapOffset: extra.st?.Q4nk?.slice(2, 4),
         zTest: floats.Qakv,
@@ -199,8 +203,7 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '') {
         transparent: material.transparent,
         depthWrite: material.depthWrite,
       });
-      // The catalog preview has no self-shadow pass. Keep the bright iris
-      // rim and skin within range while preserving the authored HDR tints.
+      // Preserve HDR tints without clipping the bright iris rim.
       toon.uniforms.exposure.value = eye ? 0.75 : 0.85;
       toon.uniforms.efmiRimStrength.value = DEFAULT_SHADING_CONFIG.rimStrength;
       if (!toon.transparent && configureCharacterStencil(toon, hairPasses.has(material.map))) {
@@ -218,8 +221,9 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '') {
             u.hairHeadBasis.value.setFromMatrix4(basis.makeRotationFromQuaternion(headRotation));
           }
         }
+        rig?.apply(toon);
         renderer.getDrawingBufferSize(viewport);
-        updateEffToonFrame(toon, camera, undefined, viewport.x, viewport.y);
+        updateEffToonFrame(toon, camera, undefined, viewport.x, viewport.y, rig?.direction);
       };
       return toon;
     }
@@ -261,6 +265,7 @@ export async function prepareCatalogMaterials(gltf: GLTF, character = '') {
         if (!Array.isArray(node.material) && node.material.userData.renderQueue != null) {
           node.renderOrder = node.material.userData.renderQueue;
         }
+        configureCatalogMesh(node, rig);
       })(),
     );
   });

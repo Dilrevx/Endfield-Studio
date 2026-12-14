@@ -20,6 +20,13 @@
     "bemLibrary": "BEM 模组库"
   },
   "browser": {
+    "overviewCamera": "展示镜头",
+    "lighting": "光照",
+    "selfShadows": "自阴影",
+    "rimLight": "轮廓光",
+    "ambient": "环境光",
+    "lightYaw": "主光角度",
+    "resetLight": "重置光照",
     "roster": "在线角色库",
     "packages": "本地模型包",
     "open": "打开模型",

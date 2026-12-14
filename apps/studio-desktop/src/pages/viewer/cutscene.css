@@ -185,3 +185,47 @@
     padding: 12px;
   }
 }
+.cs-page details.cs-light {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  max-height: calc(100% - 32px);
+  max-width: calc(100% - 32px);
+  overflow: auto;
+  z-index: 1;
+  color: var(--studio-text);
+  background: var(--studio-card-bg);
+  border: 1px solid var(--studio-border-strong);
+  border-radius: 7px;
+}
+.cs-light summary {
+  cursor: pointer;
+  line-height: 30px;
+  padding: 0 11px;
+  user-select: none;
+}
+.cs-light > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 8px;
+  padding: 10px 14px 14px;
+  width: 210px;
+}
+.cs-light label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cs-light label:has(output), .cs-light button {
+  grid-column: 1 / -1;
+}
+.cs-light output {
+  margin-left: auto;
+}
+.cs-light input[type='range'] {
+  cursor: pointer;
+  width: 100%;
+  margin: 0;
+}

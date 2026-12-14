@@ -91,3 +91,6 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.cb-studio.cb-overview {
+  background: linear-gradient(#c2c2c2, #dfdfdf 50%, #ececec 81%, #d8d9d9 87.5%, #b0b2b1 94%, #a6aaa8);
+}
