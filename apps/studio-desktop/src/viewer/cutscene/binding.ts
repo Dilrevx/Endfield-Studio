@@ -44,7 +44,7 @@ export async function readReplacement(file: File) {
 export class Binding {
   private mixer: T.AnimationMixer;
   private current?: T.AnimationAction;
-  private adapted = new Map<T.AnimationClip, T.AnimationClip | null>();
+  private adapted = new WeakMap<T.AnimationClip, T.AnimationClip | null>();
   private morphs = new Map<string, { values: number[]; index: number; rest: number }[]>();
   private lastEmotion = '';
   private names = new Set<string>();
@@ -74,7 +74,7 @@ export class Binding {
     return Array.from(this.morphs.keys());
   }
 
-  private compatible(source?: T.AnimationClip) {
+  compatible(source?: T.AnimationClip) {
     if (!source) return;
     if (!this.adapted.has(source)) {
       const tracks = source.tracks.filter((track) => {

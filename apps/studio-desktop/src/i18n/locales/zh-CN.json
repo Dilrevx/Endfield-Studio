@@ -20,6 +20,27 @@
     "bemLibrary": "BEM 模组库"
   },
   "browser": {
+    "programs": "演出",
+    "menu": "角色展示",
+    "daily": "日常动作",
+    "introLoop": "{{seconds}} s 后循环",
+    "trackCamera": "跟随运镜",
+    "cameraHint": "拖动接管镜头，按 R 交还",
+    "menuError": "演出列表加载失败，仍可播放单条动作。",
+    "environment": "场景",
+    "localSet": "导入场景 GLB",
+    "setError": "场景加载失败，已保留原场景。",
+    "ambientFx": "环境粒子",
+    "alignSet": "对齐当前角色",
+    "sets": {
+      "plain": "默认背景",
+      "studio": "摄影棚",
+      "day": "夕照",
+      "night": "星夜",
+      "yaw": "旋转",
+      "height": "高度",
+      "scale": "缩放"
+    },
     "overviewCamera": "展示镜头",
     "lighting": "光照",
     "selfShadows": "自阴影",

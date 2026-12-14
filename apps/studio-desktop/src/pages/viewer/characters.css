@@ -66,6 +66,10 @@
   top: 16px;
   gap: 6px;
 }
+.cs-page .cb-tools button[aria-pressed='true'] {
+  background: var(--studio-accent);
+  color: var(--studio-accent-ink, white);
+}
 .cb-hint {
   position: absolute;
   bottom: 14px;
@@ -93,4 +97,41 @@
 }
 .cb-studio.cb-overview {
   background: linear-gradient(#c2c2c2, #dfdfdf 50%, #ececec 81%, #d8d9d9 87.5%, #b0b2b1 94%, #a6aaa8);
+}
+.cb-clips .cb-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 4px;
+  border-bottom: 1px solid var(--studio-border);
+  padding-bottom: 10px;
+}
+.cb-tabs button {
+  align-items: center;
+  margin: 0;
+  padding-inline: 4px;
+}
+.cb-programs section h3 {
+  color: var(--studio-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 6px 0 10px;
+}
+.cb-programs section + section {
+  border-top: 1px solid var(--studio-border);
+  padding-top: 8px;
+  margin-top: 12px;
+}
+.cb-clips .cb-programs button {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.cb-programs button small {
+  font-variant-numeric: tabular-nums;
+}
+.cb-tools {
+  max-width: calc(100% - 112px);
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }

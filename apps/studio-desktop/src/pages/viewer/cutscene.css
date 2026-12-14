@@ -229,3 +229,25 @@
   width: 100%;
   margin: 0;
 }
+
+.cs-page details.cs-environment {
+  left: 16px;
+  top: 56px;
+  max-height: calc(100% - 68px);
+}
+.cs-page .cs-environment button {
+  grid-column: auto;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.cs-page .cs-environment .cs-wide {
+  grid-column: 1 / -1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.cs-environment[open], .cs-light[open] {
+  z-index: 3;
+}
+.cs-light[open] ~ .cs-environment {
+  visibility: hidden;
+}

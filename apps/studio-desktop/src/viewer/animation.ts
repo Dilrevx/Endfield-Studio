@@ -451,7 +451,7 @@ export class ViewerAnimator {
   private mixer: THREE.AnimationMixer | null = null;
   private action: THREE.AnimationAction | null = null;
   private clip: THREE.AnimationClip | null = null;
-  private clock = new THREE.Clock();
+  private clock = new THREE.Timer();
   private isPaused = false;
   private isLoop = true;
   private playbackTimeScale = 1;
@@ -476,7 +476,7 @@ export class ViewerAnimator {
     action.paused = false;
     action.play();
     this.action = action;
-    this.clock.start();
+    this.clock.reset();
   }
 
   pause(): void {
@@ -493,7 +493,7 @@ export class ViewerAnimator {
     }
     this.action.paused = false;
     this.isPaused = false;
-    this.clock.getDelta();
+    this.clock.reset();
   }
 
   togglePause(): boolean {
@@ -543,6 +543,7 @@ export class ViewerAnimator {
     if (!this.action || !this.mixer) {
       return false;
     }
+    this.clock.update();
     const dt = this.clock.getDelta();
     if (!this.isPaused) {
       this.mixer.update(dt);

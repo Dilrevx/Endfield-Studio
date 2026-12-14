@@ -764,6 +764,10 @@ export interface RpcMethodMap {
     { character: string } | void,
     { characters: CatalogCharacter[] } | { clips: CatalogClip[] }
   >;
+  'viewer.performances': RpcEndpoint<
+    { character: string },
+    { programs: Record<string, import('../viewer/motionProgram').MotionRecipe> }
+  >;
   'viewer.cutscenes': RpcEndpoint<void, { ids: string[] }>;
   'viewer.cutscene': RpcEndpoint<
     { id: string; language: 'CN' | 'EN' },

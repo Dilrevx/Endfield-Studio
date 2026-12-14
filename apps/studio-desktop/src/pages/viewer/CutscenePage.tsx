@@ -18,6 +18,7 @@ import { EffScene, type EffSceneHandle, type StageHost } from '../../viewer/EffS
 import { CutsceneController } from '../../viewer/cutscene/controller';
 import { readReplacement } from '../../viewer/cutscene/binding';
 import type { SceneDocument } from '../../viewer/cutscene/timeline';
+import { EnvironmentControls } from './EnvironmentControls';
 import { CatalogLightControls, useCatalogLighting } from './CatalogLightControls';
 import './cutscene.css';
 
@@ -239,6 +240,7 @@ function Player({ doc, close }: { doc: SceneDocument; close: () => void }) {
             }}
           />
           {ready && <CatalogLightControls rig={rig} />}
+          {ready && host && <EnvironmentControls host={host} />}
           {!ready && (
             <div className="cs-load" role="status">
               {t('cutscene.loading')} {Math.round((player?.progress ?? 0) * 100)}%

@@ -20,6 +20,27 @@
     "bemLibrary": "BEM Library"
   },
   "browser": {
+    "programs": "Sequences",
+    "menu": "Showcase",
+    "daily": "Everyday",
+    "introLoop": "Loop at {{seconds}} s",
+    "trackCamera": "Follow shot",
+    "cameraHint": "Drag to take control, R to follow",
+    "menuError": "Sequence list unavailable. Individual clips are still available.",
+    "environment": "Scene",
+    "localSet": "Import scene GLB",
+    "setError": "Could not load the scene. The previous scene is still active.",
+    "ambientFx": "Particles",
+    "alignSet": "Align to cast",
+    "sets": {
+      "plain": "Default",
+      "studio": "Studio",
+      "day": "Sunset",
+      "night": "Starlight",
+      "yaw": "Rotation",
+      "height": "Height",
+      "scale": "Scale"
+    },
     "overviewCamera": "Overview camera",
     "lighting": "Lighting",
     "selfShadows": "Shadows",

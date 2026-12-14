@@ -10,6 +10,7 @@ import math
 import re
 from pathlib import Path
 
+from .motion import featured_motion
 from .warfarin_clips import load_catalog, motion_asset
 
 
@@ -182,9 +183,13 @@ def character_catalog(root: Path, names: dict[str, str], character: str = '') ->
         return {'characters': result}
     if not result:
         raise ValueError('Unknown character')
-    key = models[character].get('clips')
+    return {'clips': _character_clips(root, models[character])}
+
+
+def _character_clips(root: Path, model: dict) -> list[dict]:
+    key = model.get('clips')
     if not key:
-        return {'clips': []}
+        return []
     entries = json.loads(motion_asset(root, 'data', key).read_bytes())
     if not isinstance(entries, list):
         raise ValueError('Invalid clip catalog')
@@ -193,4 +198,24 @@ def character_catalog(root: Path, names: dict[str, str], character: str = '') ->
               'loop': bool(clip.get('loop'))}
              for clip in entries if isinstance(clip, dict)
              and re.fullmatch(r'[0-9a-f]{16}\.bin', str(clip.get('file')))]
-    return {'clips': clips}
+    return clips
+
+
+def character_performances(root: Path, character: str) -> dict:
+    """Resolve menu transitions separately so a missing menu never blocks raw clips."""
+    catalog, _ = load_catalog(root / 'work' / 'warfarin-cache')
+    model = (catalog.get('models') or {}).get(character)
+    if not model or not re.fullmatch(r'chr_[A-Za-z0-9_]+', character):
+        raise ValueError('Unknown character')
+    clips = _character_clips(root, model)
+    menu = {}
+    if model.get('menu'):
+        menu = json.loads(motion_asset(root, 'data', model['menu']).read_bytes())
+        if not isinstance(menu, dict) or menu.get('format') != 1:
+            raise ValueError('Invalid character menu')
+    # Use the same menu compiler as package playback. No combat, audio or
+    # decoration manifests are needed for the menu and daily motion rows.
+    programs, _ = featured_motion(
+        [dict(clip, bytes=0, downloaded=False) for clip in clips], menu, {}, {},
+    )
+    return {'programs': programs}

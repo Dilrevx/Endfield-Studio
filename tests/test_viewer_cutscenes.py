@@ -98,3 +98,33 @@ class CutsceneTest(TestCase):
         self.assertEqual([clip['name'] for clip in clips], ['idle'])
         with self.assertRaises(ValueError):
             character_catalog(self.root, {}, '../outside')
+
+    def test_performances_use_the_menu_exit_and_never_request_body_assets(self):
+        clip, loop = 'e' * 16 + '.bin', 'f' * 16 + '.bin'
+        self.index['models'] = {
+            'chr_01_test': {'model': {'glb': 'd' * 16 + '.bin'},
+                            'clips': 'c' * 16 + '.json', 'menu': 'a' * 16 + '.json'}
+        }
+        self.write('c', [{'file': clip, 'duration': 2}, {'file': loop, 'duration': 4}])
+        self.write('a', {'format': 1, 'states': {
+            'Relax.React': {'clip': clip, 'exit': {'to': 'Relax.Idle', 'at': 1.75, 'fade': 0.25}},
+            'Relax.Idle': {'clip': loop, 'loop': True},
+            'Relax.SP1': {'clip': '../outside.bin'},
+        }})
+        method = build_registry()['viewer.performances']
+        ctx = SimpleNamespace(data_root=self.root)
+        args = {'character': 'chr_01_test'}
+        programs = method(ctx, args)['programs']
+        self.assertEqual(list(programs), ['@react'])
+        recipe = programs['@react']
+        self.assertTrue(recipe['loopTail'])
+        self.assertEqual([p['file'] for p in recipe['parts']], [clip, loop])
+        self.assertEqual(recipe['parts'][1]['at'], 1.75)
+        self.assertEqual(recipe['parts'][1]['fade'], 0.25)
+        for params in ({}, {'character': 'unknown'}, {'character': []}):
+            with self.assertRaises(JsonRpcError):
+                method(ctx, params)
+        self.write('a', {'format': 2})
+        with self.assertRaises(JsonRpcError):
+            method(ctx, args)
+        self.assertEqual(len(character_catalog(self.root, {}, args['character'])['clips']), 2)

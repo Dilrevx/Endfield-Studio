@@ -181,6 +181,7 @@ export interface StageOptions {
 
 export interface StageHost {
   catalogLighting?: CatalogLighting;
+  environment?: { sample(time: number): void };
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;

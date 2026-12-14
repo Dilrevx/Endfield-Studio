@@ -209,6 +209,7 @@ export class CutsceneController {
       camera.getWorldDirection(this.forward);
       controls.target.copy(camera.position).addScaledVector(this.forward, 2);
     }
+    this.host.environment?.sample(this.time);
     this.voice.sync(this.node.voice, this.time - this.node.start, this.playing);
   }
 

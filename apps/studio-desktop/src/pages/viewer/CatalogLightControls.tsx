@@ -23,7 +23,7 @@ export function CatalogLightControls({ rig }: { rig: CatalogLighting }) {
     setSettings(rig.settings);
   };
   return (
-    <details className="cs-light">
+    <details name="catalog-tools" className="cs-light">
       <summary>{t('browser.lighting')}</summary>
       <div>
         <label>

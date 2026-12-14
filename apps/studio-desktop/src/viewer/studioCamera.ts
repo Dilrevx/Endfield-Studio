@@ -4,6 +4,20 @@ import type { CameraCue } from './motionProgram';
 
 const { clamp, degToRad, lerp, smoothstep } = THREE.MathUtils;
 
+/** Eight values per sample, in world space. Shared by package and catalog playback. */
+export function sampleCameraCue(
+  cue: CameraCue, time: number, shot: THREE.PerspectiveCamera, aspect: number,
+  scratch: THREE.Vector3, rotation: THREE.Quaternion,
+) {
+  const frames = cue.frames, last = frames.length / 8 - 1;
+  const frame = clamp((time - cue.at) * cue.rate, 0, last);
+  const a = Math.floor(frame) * 8, b = Math.min(last, Math.floor(frame) + 1) * 8, t = frame % 1;
+  shot.position.fromArray(frames, a).lerp(scratch.fromArray(frames, b), t);
+  shot.quaternion.fromArray(frames, a + 3).slerp(rotation.fromArray(frames, b + 3), t).normalize();
+  const fov = lerp(frames[a + 7], frames[b + 7], t);
+  shot.fov = aspect < 16 / 9 ? Math.min(90, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(degToRad(fov / 2)) * (16 / 9) / aspect))) : fov;
+}
+
 /** Orbit and authored shots keep separate poses so the shot can hand control back. */
 export class StudioCamera {
   private ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 200);
@@ -255,13 +269,7 @@ export class StudioCamera {
   }
   beginCue() { this.interrupted = false; this.wheel = 0; }
   private sampleCue(cue: CameraCue, time: number) {
-    const frames = cue.frames, last = frames.length / 8 - 1;
-    const frame = clamp((time - cue.at) * cue.rate, 0, last);
-    const a = Math.floor(frame) * 8, b = Math.min(last, Math.floor(frame) + 1) * 8, t = frame % 1;
-    this.shot.position.fromArray(frames, a).lerp(this.scratch.fromArray(frames, b), t);
-    this.shot.quaternion.fromArray(frames, a + 3).slerp(this.rotation.fromArray(frames, b + 3), t).normalize();
-    const fov = lerp(frames[a + 7], frames[b + 7], t);
-    this.shot.fov = this.aspect < 16 / 9 ? Math.min(90, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(degToRad(fov / 2)) * (16 / 9) / this.aspect))) : fov;
+    sampleCameraCue(cue, time, this.shot, this.aspect, this.scratch, this.rotation);
     this.shot.aspect = this.aspect;
     this.shot.near = this.perspective.near;
     this.shot.far = this.perspective.far;
